@@ -124,7 +124,7 @@ private class BlePipe(ctx: Context, device: BluetoothDevice) : Pipe {
         val all = ByteArray(4 + frame.size)
         for (k in 0 until 4) all[k] = (frame.size shr (24 - 8 * k)).toByte()
         frame.copyInto(all, 4)
-        val step = (mtu - 3).coerceAtLeast(20)
+        val step = (mtu - 3).coerceIn(20, 512)   // 512 : taille maximale d'une valeur Bluetooth
         var at = 0
         val c = rx!!
         while (at < all.size) {
@@ -169,7 +169,11 @@ object Link {
         Paired(o.getString("id"), Base64.decode(o.getString("key"), Base64.NO_WRAP), o.getString("mac"))
     }.getOrNull()?.takeIf { it.key.size == 32 }
 
-    fun forget(ctx: Context) { file(ctx).writeText("{}") }
+    /** Oublie le Mac et change l'identité de la tablette : un nouveau jumelage repart de zéro des deux côtés. */
+    fun forget(ctx: Context) {
+        file(ctx).writeText("{}")
+        ctx.getSharedPreferences("mplume", Context.MODE_PRIVATE).edit().remove("tablet").remove("macHost").apply()
+    }
 
     private fun tabletId(ctx: Context): String {
         val p = ctx.getSharedPreferences("mplume", Context.MODE_PRIVATE)
@@ -193,7 +197,16 @@ object Link {
         return BlePipe(ctx, device)
     }
 
-    fun openBle(ctx: Context): Pipe = BlePipe(ctx, findBle(ctx) ?: error("introuvable"))
+    /** Android refuse souvent une connexion Bluetooth juste après la précédente : jusqu'à 4 essais espacés. */
+    fun openBle(ctx: Context): Pipe {
+        val device = findBle(ctx) ?: error("introuvable")
+        var last: Throwable? = null
+        for (attempt in 0 until 4) {
+            runCatching { return BlePipe(ctx, device) }.onFailure { last = it }
+            Thread.sleep(800L + 700L * attempt)
+        }
+        throw last ?: IllegalStateException("Bluetooth")
+    }
 
     @Suppress("DEPRECATION")
     private fun findWifi(ctx: Context): InetAddress? {
