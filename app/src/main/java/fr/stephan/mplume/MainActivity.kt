@@ -1,0 +1,221 @@
+package fr.stephan.mplume
+
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import java.util.Locale
+
+sealed class Scr {
+    data object Home : Scr()
+    data object PenS : Scr()
+    data class Cap(val item: Item) : Scr()
+    data class End(val ch: Ch) : Scr()
+    data class TextS(val i: Int) : Scr()
+    data class Review(val item: Item, val back: Scr) : Scr()
+    data object Send : Scr()
+    data object Settings : Scr()
+}
+
+/** État de l'appli et petites aides partagées par les écrans. */
+class App(val act: MainActivity, val store: Store) {
+    var screen by mutableStateOf<Scr>(Scr.Home)
+    val locale: Locale = act.resources.configuration.locales[0]
+    val lang: String = locale.language.takeIf { it in listOf("fr", "en", "es", "it") } ?: "en"
+    val version: String = runCatching { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "" }.getOrDefault("")
+
+    fun go(s: Scr) { screen = s }
+
+    fun chName(ch: Ch) = act.getString(when (ch) {
+        Ch.LOWER -> R.string.ch_lower; Ch.UPPER -> R.string.ch_upper; Ch.DIGITS -> R.string.ch_digits
+        Ch.ACCENTS -> R.string.ch_accents; Ch.PUNCT -> R.string.ch_punct
+    })
+
+    fun toNext(ch: Ch?) = when (ch) {
+        Ch.UPPER -> R.string.to_upper; Ch.DIGITS -> R.string.to_digits; Ch.ACCENTS -> R.string.to_accents; Ch.PUNCT -> R.string.to_punct
+        else -> R.string.to_text
+    }
+
+    fun firstMissing(ch: Ch) = Tpl.chapters.getValue(ch).firstOrNull { !store.done(it) }
+
+    fun openChapter(ch: Ch) = go(firstMissing(ch)?.let { Scr.Cap(it) } ?: Scr.End(ch))
+
+    fun openText() = go(Scr.TextS((0 until 8).firstOrNull { !store.textDone(it) } ?: 0))
+
+    /** Prochaine case vide du chapitre après celle-ci (puis depuis le début) ; null s'il n'y en a plus. */
+    fun nextItem(item: Item): Item? {
+        val list = Tpl.chapters.getValue(item.ch); val i = list.indexOf(item)
+        return (list.drop(i + 1) + list.take(i)).firstOrNull { !store.done(it) }
+    }
+
+    fun continueTarget(): Scr = when {
+        store.pen == null -> Scr.PenS
+        else -> Tpl.chapters.keys.firstNotNullOfOrNull { firstMissing(it) }?.let { Scr.Cap(it) }
+            ?: (0 until 8).firstOrNull { !store.textDone(it) }?.let { Scr.TextS(it) } ?: Scr.Send
+    }
+
+    fun continueLabel(t: Scr) = when (t) {
+        Scr.PenS -> act.getString(R.string.continue_pen)
+        is Scr.Cap -> if (t.item.char[0].isLetter() && t.item.variant == 1) act.getString(R.string.continue_letter, t.item.char)
+            else act.getString(R.string.continue_item, t.item.label)
+        is Scr.TextS -> act.getString(R.string.continue_text)
+        else -> act.getString(R.string.continue_send)
+    }
+
+    fun instruction(item: Item) = act.getString(when (Tpl.kind(item)) {
+        Tpl.Kind.LOWER -> R.string.cap_lower; Tpl.Kind.UPPER -> R.string.cap_upper; Tpl.Kind.DIGIT -> R.string.cap_digit
+        Tpl.Kind.VARIANT -> R.string.cap_variant; Tpl.Kind.MARK -> R.string.cap_mark; Tpl.Kind.CHAR -> R.string.cap_char; Tpl.Kind.SIGN -> R.string.cap_sign
+    }, item.char)
+
+    fun hint(item: Item) = act.getString(when (Tpl.kind(item)) {
+        Tpl.Kind.VARIANT -> R.string.hint_variant; Tpl.Kind.MARK -> R.string.hint_mark; else -> R.string.hint_plain
+    })
+
+    fun flagLabel(f: Measure.Flag) = act.getString(when (f) {
+        Measure.Flag.HIGH -> R.string.st_high; Measure.Flag.LOW -> R.string.st_low; Measure.Flag.BIG -> R.string.st_big
+        Measure.Flag.SMALL -> R.string.st_small; else -> R.string.st_empty
+    })
+
+    fun joinAnd(list: List<String>) = when (list.size) {
+        0 -> ""; 1 -> list[0]
+        else -> list.dropLast(1).joinToString(", ") + act.getString(R.string.and) + list.last()
+    }
+
+    // ---- Nombres, dans la langue de l'appli
+    fun num(v: Float, d: Int): String = String.format(locale, "%.${d}f", v)
+    fun mm(v: Float) = act.getString(R.string.mm, num(v, 1))
+    fun signedMm(v: Float) = act.getString(R.string.mm, (if (v < -0.04f) "−" else if (v > 0.04f) "+" else "") + num(Math.abs(v), 1))
+    fun deg(v: Float) = act.getString(R.string.deg, Math.round(v))
+    fun pct(v: Float) = act.getString(R.string.pct, Math.round(v * 100))
+    fun pctInt(v: Int) = act.getString(R.string.pct, v)
+
+    /** Avance moyenne par caractère dans le texte (mm), apprise sur les phrases déjà écrites. */
+    fun textAdvance(except: Int): Float {
+        var ext = 0f; var chars = 0
+        for (j in 0 until 8) {
+            if (j == except) continue
+            val e = store.texts[j] ?: continue
+            val m = e.model ?: continue
+            if (e.strokes.isEmpty()) continue
+            ext += e.strokes.maxOf { it.maxX }; chars += m.length
+        }
+        return if (chars > 20) ext / chars else 2.6f
+    }
+
+    /** Paires liées présentes dans ce qui est écrit (la phrase en cours jusqu'à sa progression). */
+    fun learnedPairs(current: Int, progress: Float): Set<String> {
+        val out = HashSet<String>()
+        for (j in 0 until 8) {
+            val e = store.texts[j] ?: continue
+            val m = e.model ?: continue
+            if (e.strokes.isEmpty()) continue
+            out += Tpl.bigrams(m, if (j == current) progress.toInt() else m.length)
+        }
+        return out
+    }
+
+    fun setLang(l: String) {
+        store.prefs.edit().putString("lang", l).commit()
+        act.recreate()
+    }
+
+    /** Fabrique la police sur la tablette ; l'aperçu charge le fichier produit (TTF ou OTF) pour vérifier qu'il s'ouvre. */
+    fun makeFont(name: String, format: FontFile.Format, share: Boolean, done: (Boolean, String, android.graphics.Typeface?) -> Unit) {
+        store.saveName(name)
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+            val r = runCatching {
+                val font = FontBuilder.build(store, name)
+                if (font.glyphs.size <= 3) error(act.getString(R.string.font_empty))
+                val bytes = FontFile.write(font, format)
+                val check = if (format == FontFile.Format.WOFF) FontFile.ttf(font) else bytes
+                val tmp = java.io.File(act.cacheDir, "apercu." + (if (format == FontFile.Format.OTF) "otf" else "ttf")).apply { writeBytes(check) }
+                val tf = android.graphics.Typeface.Builder(tmp).build() ?: error(act.getString(R.string.font_invalid))
+                val file = Mplume.fileName(name, format.ext)
+                if (share) main.post { runCatching { Mplume.shareBytes(act, file, bytes, format.mime) } } else Mplume.saveBytes(act, file, bytes, format.mime)
+                Triple(file, font.glyphs.count { it.unicode != null }, tf)
+            }
+            main.post {
+                r.fold({ done(true, act.getString(R.string.font_made, it.first, it.second), it.third) },
+                    { done(false, act.getString(R.string.font_failed, it.message ?: it.javaClass.simpleName), null) })
+            }
+        }.start()
+    }
+
+    fun export(name: String, share: Boolean, done: (Boolean, String) -> Unit) {
+        store.saveName(name)
+        val main = Handler(Looper.getMainLooper())
+        val model = Build.MODEL.replace('_', ' ')
+        val dpi = act.resources.displayMetrics.densityDpi
+        Thread {
+            val r = runCatching {
+                val json = Mplume.build(store, name, lang, model, dpi)
+                if (share) { main.post { runCatching { Mplume.share(act, name, json) } }; "" } else Mplume.save(act, name, json)
+            }
+            main.post {
+                r.fold({ done(true, if (share) "" else act.getString(R.string.saved, it)) },
+                    { done(false, act.getString(R.string.save_failed, it.message ?: it.javaClass.simpleName)) })
+            }
+        }.start()
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) {
+        val lang = base.getSharedPreferences("mplume", Context.MODE_PRIVATE).getString("lang", null)
+        if (lang == null) { super.attachBaseContext(base); return }
+        val cfg = Configuration(base.resources.configuration).apply { setLocale(Locale(lang)) }
+        super.attachBaseContext(base.createConfigurationContext(cfg))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val store = Store(applicationContext).also { it.load() }
+        val app = App(this, store)
+        setContent {
+            val pal = if (store.theme == "dark") DarkPal else SandPal
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !pal.dark; isAppearanceLightNavigationBars = !pal.dark
+                }
+            }
+            CompositionLocalProvider(LocalPal provides pal) {
+                Box(Modifier.fillMaxSize().background(pal.surf).systemBarsPadding()) {
+                    if (store.loaded) Root(app)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Root(app: App) {
+    val s = app.screen
+    BackHandler(s != Scr.Home) {
+        app.go(when (s) { is Scr.Review -> s.back; else -> Scr.Home })
+    }
+    when (s) {
+        Scr.Home -> HomeScreen(app)
+        Scr.PenS -> PenScreen(app)
+        is Scr.Cap -> CaptureScreen(app, s.item)
+        is Scr.End -> EndScreen(app, s.ch)
+        is Scr.TextS -> TextScreen(app, s.i)
+        is Scr.Review -> ReviewScreen(app, s.item, s.back)
+        Scr.Send -> SendScreen(app)
+        Scr.Settings -> SettingsScreen(app)
+    }
+}

@@ -1,0 +1,7 @@
+<resources>
+    <style name="App" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+    <color name="window">#ece3d0</color>
+    <color name="android_green">#1EA45B</color>
+</resources>
