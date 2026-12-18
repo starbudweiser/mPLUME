@@ -265,7 +265,16 @@ def jumeler(code_file):
     sh("input tap %d %d" % (300, (find(text="Valider")[0][1] + find(text="Valider")[0][3]) // 2)); time.sleep(0.5)
     sh("input text %s" % code); time.sleep(0.5); sh("input keyevent BACK"); time.sleep(0.5)
     tap("Valider"); time.sleep(3)
-    print([t for t in texts() if "Jumelée" in t or "code" in t.lower()])
+    for _ in range(8):
+        t = [x for x in texts() if "Jumel" in x or "code" in x.lower() or "Mac" in x and "Accept" in x]
+        if any("Jumelée avec" in x or "refusé" in x for x in t): break
+        time.sleep(1)
+    print(t)
+
+
+def oublier():
+    accueil(); tap("⋯"); tap("Envoyer à mFONTS")
+    if find(text="Oublier ce Mac")[0]: tap("Oublier ce Mac")
 
 
 def envoyer_mac():

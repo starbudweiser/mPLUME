@@ -28,3 +28,19 @@ def recv():
 send({"op":"pair1","id":"tab-attaque","device":"x","commit":"00"*32}); r = recv(); print("pair2 reçu      :", r is not None)
 send({"op":"pair3","pub":"AAAA","nonce":"AAAAAAAAAAAAAAAAAAAAAA=="}); print("engagement faux :", recv() or "fermé, pas de code affiché")
 s.close()
+
+# Trame trop grosse avant authentification (100 Ko) : refusée.
+s = socket.create_connection(("127.0.0.1", 47931), timeout=5); s.sendall(struct.pack(">I", 100000) + b"x" * 1000)
+try: print("100 Ko sans clé  :", s.recv(4) or "fermé")
+except Exception as e: print("100 Ko sans clé  : fermé")
+s.close()
+# Plus de 4 connexions simultanées : les suivantes sont coupées.
+cs = [socket.create_connection(("127.0.0.1", 47931), timeout=3) for _ in range(6)]
+import time; time.sleep(0.5)
+res = []
+for c in cs:
+    try: c.settimeout(0.5); r = c.recv(1); res.append("fermée" if r == b"" else "ouverte")
+    except socket.timeout: res.append("ouverte")
+    except Exception: res.append("fermée")
+print("6 connexions     :", res)
+for c in cs: c.close()

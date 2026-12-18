@@ -162,6 +162,9 @@
     <string name="mac_forgot_me">The Mac no longer knows this tablet: pair it again.</string>
     <string name="link_failed">Sending failed: %1$s</string>
     <string name="forget">Forget this Mac</string>
+    <string name="pair_approve">Right code. Accept the pairing on %1$s.</string>
+    <string name="pair_refused">Pairing declined on the Mac.</string>
+    <string name="pair_busy">The Mac is already pairing another device. Try again in a moment.</string>
     <string name="mm">%1$s mm</string>
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d%%</string>

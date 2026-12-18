@@ -162,6 +162,9 @@
     <string name="mac_forgot_me">Il Mac non riconosce più questo tablet: lo abbini di nuovo.</string>
     <string name="link_failed">Invio non riuscito: %1$s</string>
     <string name="forget">Dimenticare questo Mac</string>
+    <string name="pair_approve">Codice giusto. Accetti l\'abbinamento su %1$s.</string>
+    <string name="pair_refused">Abbinamento rifiutato sul Mac.</string>
+    <string name="pair_busy">Il Mac sta già abbinando un altro dispositivo. Riprovi tra un momento.</string>
     <string name="mm">%1$s mm</string>
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d%%</string>

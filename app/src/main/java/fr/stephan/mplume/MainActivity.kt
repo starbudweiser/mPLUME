@@ -160,6 +160,7 @@ class App(val act: MainActivity, val store: Store) {
         data object Idle : Phase()
         data class Searching(val via: String) : Phase()
         class Code(val pairing: Link.Pairing, val wrong: Boolean = false) : Phase()
+        data class Approve(val mac: String) : Phase()
         data class Sending(val via: String) : Phase()
         data class Done(val file: String) : Phase()
         data class Failed(val msg: String) : Phase()
@@ -184,10 +185,17 @@ class App(val act: MainActivity, val store: Store) {
         "wifi", "introuvable" -> act.getString(R.string.mac_notfound)
         "bluetooth-off" -> act.getString(R.string.bt_off)
         "unpaired" -> { pairedMac = null; act.getString(R.string.mac_forgot_me) }
+        "refused" -> act.getString(R.string.pair_refused)
+        "busy" -> act.getString(R.string.pair_busy)
         else -> act.getString(R.string.link_failed, e.message ?: e.javaClass.simpleName)
     }
 
-    private fun background(work: () -> Unit) = Thread { runCatching(work).onFailure { e -> Handler(Looper.getMainLooper()).post { phase = Phase.Failed(failure(e)) } } }.start()
+    private fun background(work: () -> Unit) = Thread {
+        runCatching(work).onFailure { e ->
+            (phase as? Phase.Code)?.pairing?.pipe?.let { runCatching { it.close() } }
+            Handler(Looper.getMainLooper()).post { phase = Phase.Failed(failure(e)) }
+        }
+    }.start()
     private fun ui(f: () -> Unit) = Handler(Looper.getMainLooper()).post(f)
 
     /**
@@ -215,7 +223,7 @@ class App(val act: MainActivity, val store: Store) {
     }
 
     fun confirm(p: Link.Pairing, typed: String) = background {
-        if (Link.pairFinish(act, p, typed)) { p.pipe.close(); ui { pairedMac = Link.paired(act)?.mac; phase = Phase.Idle } }
+        if (Link.pairFinish(act, p, typed) { ui { phase = Phase.Approve(p.mac) } }) { p.pipe.close(); ui { pairedMac = Link.paired(act)?.mac; phase = Phase.Idle } }
         else ui { phase = Phase.Code(p, wrong = true) }
     }
 

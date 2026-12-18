@@ -162,6 +162,9 @@
     <string name="mac_forgot_me">Le Mac ne reconnaît plus la tablette : jumelez-la de nouveau.</string>
     <string name="link_failed">L\'envoi a échoué : %1$s</string>
     <string name="forget">Oublier ce Mac</string>
+    <string name="pair_approve">Code juste. Acceptez le jumelage sur %1$s.</string>
+    <string name="pair_refused">Jumelage refusé sur le Mac.</string>
+    <string name="pair_busy">Le Mac est déjà en train de jumeler un autre appareil. Réessayez dans un instant.</string>
     <string name="mm">%1$s\u00A0mm</string>
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d\u00A0%%</string>

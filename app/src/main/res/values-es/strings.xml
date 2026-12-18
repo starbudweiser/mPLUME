@@ -162,6 +162,9 @@
     <string name="mac_forgot_me">El Mac ya no reconoce esta tableta: vuelva a emparejarla.</string>
     <string name="link_failed">No se ha podido enviar: %1$s</string>
     <string name="forget">Olvidar este Mac</string>
+    <string name="pair_approve">Código correcto. Acepte el emparejamiento en %1$s.</string>
+    <string name="pair_refused">Emparejamiento rechazado en el Mac.</string>
+    <string name="pair_busy">El Mac ya está emparejando otro dispositivo. Vuelva a intentarlo dentro de un momento.</string>
     <string name="mm">%1$s mm</string>
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d %%</string>

@@ -335,6 +335,7 @@ private fun MacCard(app: App, name: String, any: Boolean) {
             ph is App.Phase.Searching -> stringResource(if (ph.via == "bluetooth") R.string.searching_ble else R.string.searching_wifi)
             ph is App.Phase.Code -> stringResource(R.string.found_code, via(ph.pairing.pipe.via), ph.pairing.mac)
             ph is App.Phase.Sending -> stringResource(R.string.sending, via(ph.via))
+            ph is App.Phase.Approve -> stringResource(R.string.pair_approve, ph.mac)
             app.pairedMac != null -> stringResource(R.string.paired_with, app.pairedMac!!)
             else -> stringResource(R.string.mac_unpaired)
         }
@@ -352,7 +353,7 @@ private fun MacCard(app: App, name: String, any: Boolean) {
             if (ph.wrong) Txt(stringResource(R.string.code_wrong), 15.sp, p.warn, FontWeight.SemiBold, Modifier.padding(top = 8.dp))
             Txt(stringResource(R.string.cancel), 16.sp, p.acct, FontWeight.SemiBold, Modifier.padding(top = 10.dp).tap { typed = ""; app.cancelPairing() })
         } else {
-            val busy = ph is App.Phase.Searching || ph is App.Phase.Sending
+            val busy = ph is App.Phase.Searching || ph is App.Phase.Sending || ph is App.Phase.Approve
             if (app.pairedMac == null) Btn(stringResource(R.string.pair_btn), Kind.PRI, Modifier.fillMaxWidth(), enabled = !busy) { typed = ""; app.pair() }
             else Btn(stringResource(R.string.send_mac), Kind.PRI, Modifier.fillMaxWidth(), enabled = any && !busy) { app.sendToMac(name) }
             when (ph) {

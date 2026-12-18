@@ -53,7 +53,7 @@ interface Pipe : Closeable {
 
 private class TcpPipe(host: InetAddress, port: Int) : Pipe {
     override val via = "wifi"
-    private val socket = Socket().apply { connect(InetSocketAddress(host, port), 4000) }
+    private val socket = Socket().apply { connect(InetSocketAddress(host, port), 2500) }
     private val out = DataOutputStream(socket.getOutputStream().buffered())
     private val input = DataInputStream(socket.getInputStream())
     override fun send(frame: ByteArray) { out.writeInt(frame.size); out.write(frame); out.flush() }
@@ -181,7 +181,12 @@ object Link {
     /** Wi-Fi (Bonjour) d'abord ; Bluetooth si [ble] et si le Mac n'est pas sur le réseau. */
     fun open(ctx: Context, ble: Boolean, status: (String) -> Unit): Pipe {
         status("wifi")
-        findWifi(ctx)?.let { host -> return TcpPipe(host, PORT) }
+        // Dernière adresse où le Mac a répondu : la plus rapide ; Bonjour sinon (il change d'adresse).
+        val prefs = ctx.getSharedPreferences("mplume", Context.MODE_PRIVATE)
+        prefs.getString("macHost", null)?.let { h -> runCatching { return TcpPipe(InetAddress.getByName(h), PORT) } }
+        for (attempt in 0 until 2) findWifi(ctx)?.let { host ->
+            runCatching { TcpPipe(host, PORT) }.getOrNull()?.let { prefs.edit().putString("macHost", host.hostAddress).apply(); return it }
+        }
         if (!ble) error("wifi")
         status("bluetooth")
         val device = findBle(ctx) ?: error("introuvable")
@@ -213,7 +218,7 @@ object Link {
         }
         return runCatching {
             nsd.discoverServices("_mplume._tcp.", NsdManager.PROTOCOL_DNS_SD, listener)
-            done.await(5, TimeUnit.SECONDS)
+            done.await(6, TimeUnit.SECONDS)
             runCatching { nsd.stopServiceDiscovery(listener) }
             found
         }.getOrNull()
@@ -272,6 +277,7 @@ object Link {
         pipe.send(JSONObject().put("op", "pair1").put("id", id).put("device", Build.MODEL.replace('_', ' '))
             .put("commit", sha256(pubT, nT).joinToString("") { "%02x".format(it) }).toString().toByteArray())
         val r2 = json(pipe.receive(15000))
+        if (r2.optString("reason") == "busy") error("busy")
         require(r2.optString("op") == "pair2") { r2.optString("reason", "refus") }
         val pubM = Base64.decode(r2.getString("pub"), Base64.NO_WRAP); val nM = Base64.decode(r2.getString("nonce"), Base64.NO_WRAP)
         pipe.send(JSONObject().put("op", "pair3").put("pub", b64(pubT)).put("nonce", b64(nT)).toString().toByteArray())
@@ -286,11 +292,13 @@ object Link {
         return Pairing(pipe, r2.optString("name", "Mac"), "%04d".format(n % 10000), key, id)
     }
 
-    /** Vrai si le code tapé est le bon ; la clé est alors gardée. */
-    fun pairFinish(ctx: Context, p: Pairing, typed: String): Boolean {
+    /** Faux si le code tapé n'est pas le bon. Sinon attend l'accord donné sur le Mac (2 min au plus) et garde la clé. */
+    fun pairFinish(ctx: Context, p: Pairing, typed: String, waiting: () -> Unit): Boolean {
         if (typed.filter { it.isDigit() } != p.code) return false
         p.pipe.send(seal(p.key, JSONObject().put("op", "pair5").toString().toByteArray()))
-        val ok = json(open(p.key, p.pipe.receive(15000)))
+        waiting()
+        val ok = json(open(p.key, p.pipe.receive(130000)))
+        if (ok.optString("reason") == "refused") error("refused")
         require(ok.optString("op") == "ok")
         file(ctx).writeText(JSONObject().put("id", p.id).put("key", b64(p.key)).put("mac", ok.optString("name", p.mac)).toString())
         return true
