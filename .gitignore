@@ -9,5 +9,5 @@ dev/archives/
 dist/
 *.jks
 *.keystore
-Icon[\r]
+Icon
 __pycache__/
