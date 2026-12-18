@@ -168,4 +168,9 @@
     <string name="mm">%1$s mm</string>
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d %%</string>
+    <string name="reset_title">Empezar de cero</string>
+    <string name="reset_sub">Borra todas las letras, el texto de enlace y el ajuste del lápiz. Se conservan el nombre de la fuente, estos ajustes y el emparejamiento con el Mac.</string>
+    <string name="reset_btn">Borrarlo todo…</string>
+    <string name="reset_ask">¿Borrarlo todo? No se podrá deshacer.</string>
+    <string name="reset_yes">Sí, borrarlo todo</string>
 </resources>

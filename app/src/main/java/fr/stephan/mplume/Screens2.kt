@@ -282,11 +282,31 @@ fun SettingsScreen(app: App) {
         Txt(stringResource(R.string.view), 15.sp, p.mu)
         Seg(listOf(stringResource(R.string.view_book), stringResource(R.string.view_board)), if (s.mode == "B") 1 else 0) { s.chooseMode(if (it == 1) "B" else "A") }
         Btn(stringResource(R.string.send_menu), Kind.PRI, Modifier.fillMaxWidth()) { app.go(Scr.Send) }
+        ResetCard(app)
         Card {
             Txt(stringResource(R.string.about, app.version), 15.sp, p.mu)
             Txt(stringResource(R.string.support), 16.sp, p.acct, FontWeight.SemiBold, Modifier.padding(top = 10.dp).tap {
                 runCatching { app.act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/sponsors/starbudweiser"))) }
             })
+        }
+    }
+}
+
+/** Tout effacer pour recommencer, avec une confirmation sur place. */
+@Composable
+private fun ResetCard(app: App) {
+    val p = LocalPal.current
+    var asking by remember { mutableStateOf(false) }
+    Card {
+        Txt(stringResource(R.string.reset_title), 20.sp, weight = FontWeight.Bold)
+        Txt(stringResource(R.string.reset_sub), 15.sp, p.mu, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+        if (!asking) Btn(stringResource(R.string.reset_btn), Kind.SEC) { asking = true }
+        else {
+            Txt(stringResource(R.string.reset_ask), 16.sp, p.warn, FontWeight.SemiBold, Modifier.padding(bottom = 10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn(stringResource(R.string.cancel), Kind.PRI, Modifier.weight(1f)) { asking = false }
+                Btn(stringResource(R.string.reset_yes), Kind.SEC) { app.store.reset(); asking = false; app.go(Scr.Home) }
+            }
         }
     }
 }

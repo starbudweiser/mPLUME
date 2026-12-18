@@ -168,4 +168,9 @@
     <string name="mm">%1$s\u00A0mm</string>
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d\u00A0%%</string>
+    <string name="reset_title">Repartir de zéro</string>
+    <string name="reset_sub">Efface toutes les lettres, le texte de liaison et le réglage du stylo. Le nom de la police, ces réglages et le jumelage avec le Mac sont conservés.</string>
+    <string name="reset_btn">Tout effacer…</string>
+    <string name="reset_ask">Tout effacer ? Ce sera définitif.</string>
+    <string name="reset_yes">Oui, tout effacer</string>
 </resources>

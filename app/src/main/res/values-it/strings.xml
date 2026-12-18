@@ -168,4 +168,9 @@
     <string name="mm">%1$s mm</string>
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d%%</string>
+    <string name="reset_title">Ricominciare da zero</string>
+    <string name="reset_sub">Cancella tutte le lettere, il testo di collegamento e la taratura della penna. Il nome del font, queste impostazioni e l\'abbinamento con il Mac restano.</string>
+    <string name="reset_btn">Cancella tutto…</string>
+    <string name="reset_ask">Cancellare tutto? Non si potrà tornare indietro.</string>
+    <string name="reset_yes">Sì, cancella tutto</string>
 </resources>

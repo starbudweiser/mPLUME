@@ -236,6 +236,16 @@ class Store(ctx: Context) {
         write(f, b.toString())
     }
 
+    /** Repartir de zéro : lettres, texte de liaison et stylo. Nom, réglages et jumelage restent. */
+    fun reset() {
+        glyphs.clear(); texts.fill(null); pen = null; version++
+        prefs.edit().remove("pen.w").remove("pen.p").remove("pen.x").remove("pen.t").apply()
+        io.execute {
+            File(dir, "glyphs").listFiles()?.forEach { it.delete() }
+            File(dir, "text").listFiles()?.forEach { it.delete() }
+        }
+    }
+
     fun savePen(p: Pen) {
         pen = p
         prefs.edit().putFloat("pen.w", p.widthMM).putFloat("pen.p", p.pressureMean).putFloat("pen.x", p.xHeightMM).putFloat("pen.t", p.tiltDeg).apply()
