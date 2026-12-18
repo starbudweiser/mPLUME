@@ -44,7 +44,8 @@ def tap(text=None, **kw):
     b, en = find(text, **kw)
     if not b:
         raise SystemExit("introuvable : %s %s" % (text, kw))
-    sh("input tap %d %d" % ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
+    # Au stylet : sur les écrans d'écriture, le doigt est ignoré.
+    sh("input stylus tap %d %d" % ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
     time.sleep(0.6)
     return en
 

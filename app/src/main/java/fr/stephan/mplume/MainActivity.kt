@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -264,6 +265,21 @@ class App(val act: MainActivity, val store: Store) {
 
 class MainActivity : ComponentActivity() {
     private var app: App? = null
+    private val guard = PalmGuard { app?.screen.let { it is Scr.Cap || it is Scr.TextS } }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val out = guard.filter(ev)
+        if (out.size == 1 && out[0].actionMasked == ev.actionMasked && out[0].pointerCount == ev.pointerCount) {
+            out[0].recycle(); return super.dispatchTouchEvent(ev)
+        }
+        for (m in out) { super.dispatchTouchEvent(m); m.recycle() }
+        return true
+    }
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        guard.pen(ev)
+        return super.dispatchGenericMotionEvent(ev)
+    }
     private val blePermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
         app?.onBlePermission(r.values.all { it })
     }
