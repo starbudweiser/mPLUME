@@ -155,6 +155,87 @@ class App(val act: MainActivity, val store: Store) {
         }.start()
     }
 
+    // ---- Envoi au Mac (Wi-Fi, puis Bluetooth)
+    sealed class Phase {
+        data object Idle : Phase()
+        data class Searching(val via: String) : Phase()
+        class Code(val pairing: Link.Pairing, val wrong: Boolean = false) : Phase()
+        data class Sending(val via: String) : Phase()
+        data class Done(val file: String) : Phase()
+        data class Failed(val msg: String) : Phase()
+    }
+    var phase by mutableStateOf<Phase>(Phase.Idle)
+    var pairedMac by mutableStateOf(Link.paired(act)?.mac)
+    private var pendingBle: ((Boolean) -> Unit)? = null
+
+    private fun bleGranted() = Build.VERSION.SDK_INT < 31 || listOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        .all { act.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+
+    /** Le Bluetooth ne sert que si le Wi-Fi échoue, mais l'autorisation se demande avant, sur le fil d'affichage. */
+    private fun withBle(action: (Boolean) -> Unit) {
+        if (bleGranted()) { action(true); return }
+        pendingBle = action
+        act.askBle()
+    }
+
+    fun onBlePermission(granted: Boolean) { val a = pendingBle; pendingBle = null; a?.invoke(granted) }
+
+    private fun failure(e: Throwable) = when (e.message) {
+        "wifi", "introuvable" -> act.getString(R.string.mac_notfound)
+        "bluetooth-off" -> act.getString(R.string.bt_off)
+        "unpaired" -> { pairedMac = null; act.getString(R.string.mac_forgot_me) }
+        else -> act.getString(R.string.link_failed, e.message ?: e.javaClass.simpleName)
+    }
+
+    private fun background(work: () -> Unit) = Thread { runCatching(work).onFailure { e -> Handler(Looper.getMainLooper()).post { phase = Phase.Failed(failure(e)) } } }.start()
+    private fun ui(f: () -> Unit) = Handler(Looper.getMainLooper()).post(f)
+
+    /**
+     * Ouvre la liaison : Wi-Fi d'abord ; si le Mac n'y est pas, l'autorisation Bluetooth est demandée (une fois)
+     * et la recherche continue en Bluetooth. [then] s'exécute hors du fil d'affichage.
+     */
+    private fun connect(then: (Pipe) -> Unit) {
+        phase = Phase.Searching("wifi")
+        background {
+            val wifi = runCatching { Link.open(act, ble = false) {} }.getOrNull()
+            if (wifi != null) { then(wifi); return@background }
+            ui {
+                withBle { granted ->
+                    if (!granted) { phase = Phase.Failed(act.getString(R.string.mac_notfound)); return@withBle }
+                    phase = Phase.Searching("bluetooth")
+                    background { then(Link.openBle(act)) }
+                }
+            }
+        }
+    }
+
+    fun pair() = connect { pipe ->
+        val p = runCatching { Link.pairStart(act, pipe) }.onFailure { pipe.close() }.getOrThrow()
+        ui { phase = Phase.Code(p) }
+    }
+
+    fun confirm(p: Link.Pairing, typed: String) = background {
+        if (Link.pairFinish(act, p, typed)) { p.pipe.close(); ui { pairedMac = Link.paired(act)?.mac; phase = Phase.Idle } }
+        else ui { phase = Phase.Code(p, wrong = true) }
+    }
+
+    fun cancelPairing() { (phase as? Phase.Code)?.pairing?.pipe?.let { runCatching { it.close() } }; phase = Phase.Idle }
+
+    fun forgetMac() { Link.forget(act); pairedMac = null; phase = Phase.Idle }
+
+    fun sendToMac(name: String) {
+        store.saveName(name)
+        val model = Build.MODEL.replace('_', ' '); val dpi = act.resources.displayMetrics.densityDpi
+        connect { pipe ->
+            pipe.use {
+                ui { phase = Phase.Sending(pipe.via) }
+                val bytes = Mplume.build(store, name, lang, model, dpi).toByteArray(Charsets.UTF_8)
+                val file = Link.send(act, pipe, name, bytes)
+                ui { phase = Phase.Done(file) }
+            }
+        }
+    }
+
     fun export(name: String, share: Boolean, done: (Boolean, String) -> Unit) {
         store.saveName(name)
         val main = Handler(Looper.getMainLooper())
@@ -174,6 +255,16 @@ class App(val act: MainActivity, val store: Store) {
 }
 
 class MainActivity : ComponentActivity() {
+    private var app: App? = null
+    private val blePermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        app?.onBlePermission(r.values.all { it })
+    }
+
+    fun askBle() {
+        if (Build.VERSION.SDK_INT >= 31) blePermission.launch(arrayOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT))
+        else app?.onBlePermission(true)
+    }
+
     override fun attachBaseContext(base: Context) {
         val lang = base.getSharedPreferences("mplume", Context.MODE_PRIVATE).getString("lang", null)
         if (lang == null) { super.attachBaseContext(base); return }
@@ -185,7 +276,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = Store(applicationContext).also { it.load() }
-        val app = App(this, store)
+        val app = App(this, store).also { this.app = it }
         setContent {
             val pal = if (store.theme == "dark") DarkPal else SandPal
             SideEffect {

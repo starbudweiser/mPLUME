@@ -251,11 +251,7 @@ fun SendScreen(app: App) {
                 modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp)).background(p.sunk).padding(horizontal = 16.dp),
                 decorationBox = { inner -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { inner() } })
         }
-        Card {
-            Txt(stringResource(R.string.to_mac), 20.sp, weight = FontWeight.Bold)
-            Txt(stringResource(R.string.to_mac_soon), 15.sp, p.mu, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-            Btn(stringResource(R.string.send_mac), Kind.PRI, Modifier.fillMaxWidth(), enabled = false) {}
-        }
+        MacCard(app, name.ifBlank { def }, any)
         FontCard(app, name.ifBlank { def }, any)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Btn(stringResource(R.string.save_file), Kind.SEC, Modifier.weight(1f), enabled = any) {
@@ -322,6 +318,49 @@ private fun FontCard(app: App, name: String, any: Boolean) {
             Txt(stringResource(R.string.font_preview), 15.sp, p.mu, modifier = Modifier.padding(top = 10.dp))
             Text(Tpl.witness(Ch.LOWER, app.lang) + " " + Tpl.witness(Ch.UPPER, app.lang) + " 0123456789", color = p.ink, fontSize = 30.sp, lineHeight = 38.sp,
                 fontFamily = androidx.compose.ui.text.font.FontFamily(tf))
+        }
+    }
+}
+
+/** Envoi au Mac : jumelage par code (une fois), puis envoi par le Wi-Fi local ou le Bluetooth. */
+@Composable
+private fun MacCard(app: App, name: String, any: Boolean) {
+    val p = LocalPal.current
+    val ph = app.phase
+    var typed by remember { mutableStateOf("") }
+    fun via(v: String) = app.act.getString(if (v == "bluetooth") R.string.via_ble else R.string.via_wifi)
+    Card {
+        Txt(stringResource(R.string.to_mac), 20.sp, weight = FontWeight.Bold)
+        val line = when {
+            ph is App.Phase.Searching -> stringResource(if (ph.via == "bluetooth") R.string.searching_ble else R.string.searching_wifi)
+            ph is App.Phase.Code -> stringResource(R.string.found_code, via(ph.pairing.pipe.via), ph.pairing.mac)
+            ph is App.Phase.Sending -> stringResource(R.string.sending, via(ph.via))
+            app.pairedMac != null -> stringResource(R.string.paired_with, app.pairedMac!!)
+            else -> stringResource(R.string.mac_unpaired)
+        }
+        Txt(line, 15.sp, p.mu, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+        if (ph is App.Phase.Code) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(typed, { typed = it.filter { c -> c.isDigit() }.take(4) }, singleLine = true,
+                    textStyle = TextStyle(color = p.tx, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                    cursorBrush = SolidColor(p.acc),
+                    modifier = Modifier.weight(1f).height(62.dp).clip(RoundedCornerShape(12.dp)).background(p.sunk).padding(horizontal = 16.dp),
+                    decorationBox = { inner -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { inner() } })
+                Btn(stringResource(R.string.validate), Kind.PRI, enabled = typed.length == 4) { app.confirm(ph.pairing, typed) }
+            }
+            if (ph.wrong) Txt(stringResource(R.string.code_wrong), 15.sp, p.warn, FontWeight.SemiBold, Modifier.padding(top = 8.dp))
+            Txt(stringResource(R.string.cancel), 16.sp, p.acct, FontWeight.SemiBold, Modifier.padding(top = 10.dp).tap { typed = ""; app.cancelPairing() })
+        } else {
+            val busy = ph is App.Phase.Searching || ph is App.Phase.Sending
+            if (app.pairedMac == null) Btn(stringResource(R.string.pair_btn), Kind.PRI, Modifier.fillMaxWidth(), enabled = !busy) { typed = ""; app.pair() }
+            else Btn(stringResource(R.string.send_mac), Kind.PRI, Modifier.fillMaxWidth(), enabled = any && !busy) { app.sendToMac(name) }
+            when (ph) {
+                is App.Phase.Done -> Txt(stringResource(R.string.sent, ph.file), 15.sp, p.ok, FontWeight.SemiBold, Modifier.padding(top = 10.dp))
+                is App.Phase.Failed -> Txt(ph.msg, 15.sp, p.warn, FontWeight.SemiBold, Modifier.padding(top = 10.dp))
+                else -> {}
+            }
+            if (app.pairedMac != null && !busy) Txt(stringResource(R.string.forget), 15.sp, p.acct, modifier = Modifier.padding(top = 10.dp).tap { app.forgetMac() })
         }
     }
 }

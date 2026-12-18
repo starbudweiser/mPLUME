@@ -19,7 +19,7 @@ def sh(cmd, timeout=120):
 
 
 def nodes():
-    sh("uiautomator dump /sdcard/mplume-ui.xml")
+    sh("input keyevent KEYCODE_WAKEUP; uiautomator dump /sdcard/mplume-ui.xml")
     xml = subprocess.run(["adb", "exec-out", "cat /sdcard/mplume-ui.xml"], capture_output=True).stdout.decode("utf-8", "replace")
     out = []
     for n in ET.fromstring(xml).iter("node"):
@@ -248,6 +248,33 @@ def ecrans(prefix):
 
 def reglage(label):
     accueil(); tap("⋯"); tap(label); time.sleep(1.5)
+
+
+def jumeler(code_file):
+    """Jumelage : touche Jumeler, lit le code affiché par le récepteur du Mac, le tape, valide."""
+    accueil(); tap("⋯"); tap("Envoyer à mFONTS")
+    if os.path.exists(code_file): os.rename(code_file, code_file + ".old")
+    tap("Jumeler avec le Mac")
+    for _ in range(40):
+        if os.path.exists(code_file): break
+        time.sleep(0.5)
+    code = open(code_file).read().strip(); print("code du Mac", code)
+    time.sleep(1); shot("08-jumelage")
+    b = [bb for t, d, bb, e in nodes() if t == "" and bb[3] - bb[1] > 100 and bb[1] > 800 and (bb[2] - bb[0]) > 400]
+    tap("Valider") if False else None
+    sh("input tap %d %d" % (300, (find(text="Valider")[0][1] + find(text="Valider")[0][3]) // 2)); time.sleep(0.5)
+    sh("input text %s" % code); time.sleep(0.5); sh("input keyevent BACK"); time.sleep(0.5)
+    tap("Valider"); time.sleep(3)
+    print([t for t in texts() if "Jumelée" in t or "code" in t.lower()])
+
+
+def envoyer_mac():
+    accueil(); tap("⋯"); tap("Envoyer à mFONTS"); tap("Envoyer au Mac")
+    for _ in range(60):
+        t = [x for x in texts() if x.startswith("✓ Reçu") or "échoué" in x or "introuvable" in x]
+        if t: break
+        time.sleep(1)
+    print(t); shot("08-envoye")
 
 
 if __name__ == "__main__":
