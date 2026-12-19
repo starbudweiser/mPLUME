@@ -188,7 +188,8 @@ class App(val act: MainActivity, val store: Store) {
         "unpaired" -> { pairedMac = null; act.getString(R.string.mac_forgot_me) }
         "refused" -> act.getString(R.string.pair_refused)
         "busy" -> act.getString(R.string.pair_busy)
-        else -> act.getString(R.string.link_failed, e.message ?: e.javaClass.simpleName)
+        else -> if (e is java.io.IOException) act.getString(R.string.link_cut)
+                else act.getString(R.string.link_failed, e.message ?: e.javaClass.simpleName)
     }
 
     private fun background(work: () -> Unit) = Thread {

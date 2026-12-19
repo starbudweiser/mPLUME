@@ -173,4 +173,5 @@
     <string name="reset_btn">Erase everything…</string>
     <string name="reset_ask">Erase everything? This can\'t be undone.</string>
     <string name="reset_yes">Yes, erase everything</string>
+    <string name="link_cut">The Mac closed the connection before the end. Check that mFONTS is open, then try again.</string>
 </resources>

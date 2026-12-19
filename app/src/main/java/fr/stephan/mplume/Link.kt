@@ -329,8 +329,12 @@ object Link {
         }
         pipe.send(JSONObject().put("op", "hello").put("id", p.id).toString().toByteArray())
         pipe.send(seal(p.key, JSONObject().put("op", "send").put("name", name).put("size", mplume.size).toString().toByteArray()))
-        pipe.send(seal(p.key, packed))
-        val raw = pipe.receive(180000)
+        // mFONTS ne relève sa limite de taille de trame (64 Ko) qu'après avoir traité l'en-tête :
+        // sans cette pause, un fichier plus gros arrive trop tôt et la connexion est coupée.
+        Thread.sleep(800)
+        val sent = runCatching { pipe.send(seal(p.key, packed)) }
+        // Si le Mac a coupé, sa réponse (non jumelée, refus…) est peut-être déjà arrivée : la lire avant d'échouer.
+        val raw = runCatching { pipe.receive(if (sent.isSuccess) 180000 else 3000) }.getOrElse { sent.getOrThrow(); throw it }
         val r = runCatching { json(open(p.key, raw)) }.getOrElse { json(raw) }
         if (r.optString("reason") == "unpaired") { forget(ctx); error("unpaired") }
         require(r.optString("op") == "ok") { r.optString("reason", "refus") }

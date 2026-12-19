@@ -281,7 +281,7 @@ def oublier():
 def envoyer_mac():
     accueil(); tap("⋯"); tap("Envoyer à mFONTS"); tap("Envoyer au Mac")
     for _ in range(60):
-        t = [x for x in texts() if x.startswith("✓ Reçu") or "échoué" in x or "introuvable" in x]
+        t = [x for x in texts() if x.startswith("✓ Reçu") or "échoué" in x or "introuvable" in x or "coupé" in x]
         if t: break
         time.sleep(1)
     print(t); shot("08-envoye")
