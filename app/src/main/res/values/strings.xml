@@ -174,4 +174,8 @@
     <string name="reset_ask">Erase everything? This can\'t be undone.</string>
     <string name="reset_yes">Yes, erase everything</string>
     <string name="link_cut">The Mac closed the connection before the end. Check that mFONTS is open, then try again.</string>
+    <string name="harmo_title">Letter size</string>
+    <string name="harmo_sub">Evens out letters written larger or smaller than the others, without changing their shape. Capitals, digits and tall letters are brought back into proportion.</string>
+    <string name="harmo_on">Evened out</string>
+    <string name="harmo_off">As written</string>
 </resources>

@@ -32,8 +32,14 @@ fun LiveText(store: Store, text: String, sizeSp: Float, alternate: Boolean = tru
         val maxW = constraints.maxWidth.toFloat()
         val paint = remember(fontPx) { Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = fontPx } }
         val layout = remember(text, v, maxW, fontPx, alternate) { layout(store, text, fontPx, maxW, alternate, paint) }
+        // Hauteur fixe pour une phrase donnée (une ligne de plus que le texte en caractères gris) : quand une lettre
+        // manuscrite plus large remplace un caractère, la carte ne change pas de taille et la zone d'écriture ne bouge pas.
+        // S'il faut plus de lignes, le dessin est réduit pour tenir.
+        val reserve = remember(text, maxW, fontPx) { layout(null, text, fontPx, maxW, alternate, paint).lines + 1 }
         val lineH = fontPx * lineHeight
-        Canvas(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (lineH * layout.lines).toDp() })) {
+        val k = minOf(1f, reserve.toFloat() / layout.lines)
+        Canvas(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (lineH * reserve).toDp() })) {
+            drawContext.transform.scale(k, k, androidx.compose.ui.geometry.Offset.Zero)
             paint.color = p.mu.copy(alpha = .55f).toArgb()
             layout.items.forEach { it ->
                 val base = it.line * lineH + fontPx * 0.82f
@@ -45,7 +51,7 @@ fun LiveText(store: Store, text: String, sizeSp: Float, alternate: Boolean = tru
     }
 }
 
-private fun layout(store: Store, text: String, fontPx: Float, maxW: Float, alternate: Boolean, paint: Paint): LiveLayout {
+private fun layout(store: Store?, text: String, fontPx: Float, maxW: Float, alternate: Boolean, paint: Paint): LiveLayout {
     val unit = fontPx * 0.5f / 6f
     val gap = fontPx * 0.08f
     val space = fontPx * 0.3f
@@ -55,7 +61,7 @@ private fun layout(store: Store, text: String, fontPx: Float, maxW: Float, alter
     val words = text.split(' ').filter { it.isNotEmpty() }.map { w ->
         w.codePoints().toArray().map { cp ->
             val c = String(Character.toChars(cp))
-            val pool = pools.getOrPut(c) { store.pool(c) }
+            val pool = pools.getOrPut(c) { store?.pool(c) ?: emptyList() }
             if (pool.isEmpty()) G(paint.measureText(c), null, c)
             else {
                 val n = seen[c] ?: 0; seen[c] = n + 1

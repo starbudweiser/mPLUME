@@ -174,4 +174,8 @@
     <string name="reset_ask">Tout effacer ? Ce sera définitif.</string>
     <string name="reset_yes">Oui, tout effacer</string>
     <string name="link_cut">Le Mac a coupé la liaison avant la fin. Vérifiez que mFONTS est ouvert, puis réessayez.</string>
+    <string name="harmo_title">Taille des lettres</string>
+    <string name="harmo_sub">Ramène à la même hauteur les lettres écrites plus grandes ou plus petites que les autres, sans changer leur forme. Capitales, chiffres et grandes lettres retrouvent des proportions régulières.</string>
+    <string name="harmo_on">Harmonisée</string>
+    <string name="harmo_off">Telle qu\'écrite</string>
 </resources>

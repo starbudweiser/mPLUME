@@ -174,4 +174,8 @@
     <string name="reset_ask">Cancellare tutto? Non si potrà tornare indietro.</string>
     <string name="reset_yes">Sì, cancella tutto</string>
     <string name="link_cut">Il Mac ha interrotto il collegamento prima della fine. Controlla che mFONTS sia aperto, poi riprova.</string>
+    <string name="harmo_title">Dimensione delle lettere</string>
+    <string name="harmo_sub">Porta alla stessa altezza le lettere scritte più grandi o più piccole delle altre, senza cambiarne la forma. Maiuscole, cifre e lettere alte ritrovano proporzioni regolari.</string>
+    <string name="harmo_on">Uniformata</string>
+    <string name="harmo_off">Come scritta</string>
 </resources>

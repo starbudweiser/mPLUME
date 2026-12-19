@@ -134,12 +134,12 @@ class App(val act: MainActivity, val store: Store) {
     }
 
     /** Fabrique la police sur la tablette ; l'aperçu charge le fichier produit (TTF ou OTF) pour vérifier qu'il s'ouvre. */
-    fun makeFont(name: String, format: FontFile.Format, share: Boolean, done: (Boolean, String, android.graphics.Typeface?) -> Unit) {
+    fun makeFont(name: String, format: FontFile.Format, share: Boolean, harmonize: Boolean, done: (Boolean, String, android.graphics.Typeface?) -> Unit) {
         store.saveName(name)
         val main = Handler(Looper.getMainLooper())
         Thread {
             val r = runCatching {
-                val font = FontBuilder.build(store, name)
+                val font = FontBuilder.build(store, name, harmonize)
                 if (font.glyphs.size <= 3) error(act.getString(R.string.font_empty))
                 val bytes = FontFile.write(font, format)
                 val check = if (format == FontFile.Format.WOFF) FontFile.ttf(font) else bytes

@@ -127,25 +127,36 @@ object FontBuilder {
 
     private val MARKS = mapOf(0x0301 to "´", 0x0300 to "`", 0x0302 to "^", 0x0308 to "¨", 0x0303 to "~", 0x0327 to "¸", 0x030A to "˚")
 
-    fun build(store: Store, family: String): Font {
+    /** [harmonize] : tailles des lettres égalisées (voir Harmonize) ; sinon les tracés tels qu'écrits. */
+    fun build(store: Store, family: String, harmonize: Boolean = false): Font {
         val glyphs = mutableListOf(notdef())
         val alternates = mutableListOf<Pair<Int, List<Int>>>()
         val byChar = HashMap<String, Glyph>()
-        val gaps = (0 until 8).mapNotNull { store.texts[it] }.flatMap { Measure.wordGaps(it) }.sorted()
-        val space = gaps.getOrNull(gaps.size / 2)?.let { Math.round(it * K) - 2 * LSB }?.coerceIn(150, 500) ?: 260
+        val chars = Tpl.all.map { it.char }.distinct()
+        val raw = chars.associateWith { store.pool(it).take(3) }
+        val h = if (harmonize) Harmonize.apply(raw) else null
+        val pools = h?.pools ?: raw
+        val texts = (0 until 8).mapNotNull { store.texts[it] }
+        val gaps = texts.flatMap { Measure.wordGaps(it) }.sorted()
+        val gap = gaps.getOrNull(gaps.size / 2)
+        // Harmonisé : l'espace garde son rapport à la taille de l'écriture des phrases (hauteur des traits),
+        // ramené à la hauteur d'x de la police (450) ; les approches harmonisées étant serrées, il n'en retire rien.
+        val textH = if (h != null) Measure.strokeHeight(texts.flatMap { it.strokes }) else null
+        val space = if (h != null) (if (gap != null && textH != null) Math.round(gap / textH * 450f) else 300).coerceIn(200, 500)
+            else gap?.let { Math.round(it * K) - 2 * LSB }?.coerceIn(150, 500) ?: 260
         glyphs += Glyph("space", 0x20, space, emptyList())
         glyphs += Glyph("uni00A0", 0xA0, space, emptyList())
-        val chars = Tpl.all.map { it.char }.distinct()
         chars.forEach { c ->
-            val pool = store.pool(c).take(3)
+            val pool = pools[c].orEmpty()
             if (pool.isEmpty()) return@forEach
             val cp = c.codePointAt(0)
             val outlines = pool.map { outline(it) }.filter { it.isNotEmpty() }
             if (outlines.isEmpty()) return@forEach
-            val main = place(name(cp), cp, outlines[0])
+            fun sides(o: List<Contour>) = if (h != null) Harmonize.sides(c, o) else null
+            val main = place(name(cp), cp, outlines[0], sides(outlines[0]))
             byChar[c] = main
             val gid = glyphs.size; glyphs += main
-            val alts = outlines.drop(1).mapIndexed { k, o -> glyphs.size.also { glyphs += place(name(cp) + ".alt${k + 1}", null, o) } }
+            val alts = outlines.drop(1).mapIndexed { k, o -> glyphs.size.also { glyphs += place(name(cp) + ".alt${k + 1}", null, o, sides(o)) } }
             if (alts.isNotEmpty() && Character.isLetterOrDigit(cp)) alternates += gid to alts
         }
         // Lettres accentuées absentes : lettre de base + accent écrit seul (abaissé sur une minuscule).
@@ -157,10 +168,10 @@ object FontBuilder {
             if (d.codePointCount(0, d.length) != 2) continue
             val base = byChar[String(Character.toChars(d.codePointAt(0)))] ?: continue
             val mark = byChar[MARKS[d.codePointBefore(d.length)] ?: continue] ?: continue
-            val lower = Character.isLowerCase(cp)
             val cedilla = d.codePointBefore(d.length) == 0x0327
             val mx = (mark.xMin + mark.xMax) / 2; val bx = (base.xMin + base.xMax) / 2
-            val dy = if (cedilla) 0 else if (lower) -(675 - 450) + 30 else 30
+            // Accent posé juste au-dessus de la lettre, cédille juste sous la ligne de base, quel que soit l'endroit où le signe a été écrit.
+            val dy = if (cedilla) -20 - mark.yMax else base.yMax + 60 - mark.yMin
             val mc = mark.contours.map { it.shifted(bx - mx, dy) }
             val all = base.contours + mc
             val g = Glyph(name(cp), cp, base.advance, all)
@@ -169,10 +180,11 @@ object FontBuilder {
         return Font(family, glyphs, alternates)
     }
 
-    /** Place l'encre : approche à gauche, chasse = largeur + deux approches. */
-    private fun place(name: String, cp: Int?, cs: List<Contour>): Glyph {
+    /** Place l'encre : approche à gauche, chasse = largeur + deux approches (par défaut LSB de chaque côté). */
+    private fun place(name: String, cp: Int?, cs: List<Contour>, sides: Pair<Int, Int>? = null): Glyph {
         val xMin = cs.minOf { it.x.min() }; val xMax = cs.maxOf { it.x.max() }
-        return Glyph(name, cp, xMax - xMin + 2 * LSB, cs.map { it.shifted(LSB - xMin, 0) })
+        val (l, r) = sides ?: (LSB to LSB)
+        return Glyph(name, cp, maxOf(1, xMax - xMin + l + r), cs.map { it.shifted(l - xMin, 0) })
     }
 
     private fun name(cp: Int) = if (cp in 0x21..0x7E && Character.isLetterOrDigit(cp)) String(Character.toChars(cp)) else "uni%04X".format(cp)

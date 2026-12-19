@@ -174,4 +174,8 @@
     <string name="reset_ask">¿Borrarlo todo? No se podrá deshacer.</string>
     <string name="reset_yes">Sí, borrarlo todo</string>
     <string name="link_cut">El Mac cortó la conexión antes de terminar. Comprueba que mFONTS está abierto y vuelve a intentarlo.</string>
+    <string name="harmo_title">Tamaño de las letras</string>
+    <string name="harmo_sub">Iguala las letras escritas más grandes o más pequeñas que las demás, sin cambiar su forma. Mayúsculas, cifras y letras altas recuperan proporciones regulares.</string>
+    <string name="harmo_on">Igualado</string>
+    <string name="harmo_off">Tal como se escribió</string>
 </resources>

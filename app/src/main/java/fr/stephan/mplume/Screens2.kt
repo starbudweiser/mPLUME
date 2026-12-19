@@ -89,8 +89,9 @@ fun TextScreen(app: App, i: Int) {
             else SentenceLine(model, if (strokes.isEmpty()) 0f else progress)
         }
         PaperPad(Modifier.height(360.dp), "t-$i-${p.dark}", strokes.mapIndexed { k, st -> Placed(rows.getOrElse(k) { 0 }, st) }, text = true,
-            onStroke = { z, st ->
+            onStroke = { z0, st0 ->
                 val e = s.texts[i]
+                val (z, st) = Measure.rerow(z0, st0)
                 s.setText(i, TextEntry(e?.model ?: model, (e?.strokes ?: emptyList()) + st, (e?.rows ?: emptyList()) + z))
             }) { w, _, f ->
             val bases = listOf(95f, 210f, 325f); val bands = listOf(0f to 152f, 152f to 267f, 267f to 10000f)
@@ -317,18 +318,24 @@ private fun FontCard(app: App, name: String, any: Boolean) {
     val p = LocalPal.current
     val formats = FontFile.Format.entries
     var format by remember { mutableIntStateOf(app.store.prefs.getInt("format", 0)) }
+    var harmo by remember { mutableStateOf(app.store.prefs.getBoolean("harmo", true)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var typeface by remember { mutableStateOf<android.graphics.Typeface?>(null) }
     val making = stringResource(R.string.font_making)
     fun run(share: Boolean) {
         busy = true; status = true to making
-        app.makeFont(name, formats[format], share) { ok, msg, tf -> busy = false; status = ok to msg; if (tf != null) typeface = tf }
+        app.makeFont(name, formats[format], share, harmo) { ok, msg, tf -> busy = false; status = ok to msg; if (tf != null) typeface = tf }
     }
     Card {
         Txt(stringResource(R.string.font_here), 20.sp, weight = FontWeight.Bold)
         Txt(stringResource(R.string.font_here_sub), 15.sp, p.mu, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         Seg(formats.map { it.ext.uppercase() }, format) { format = it; app.store.prefs.edit().putInt("format", it).apply() }
+        Txt(stringResource(R.string.harmo_title), 16.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+        Txt(stringResource(R.string.harmo_sub), 14.sp, p.mu, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+        Seg(listOf(stringResource(R.string.harmo_on), stringResource(R.string.harmo_off)), if (harmo) 0 else 1) {
+            harmo = it == 0; app.store.prefs.edit().putBoolean("harmo", harmo).apply()
+        }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Btn(stringResource(R.string.make_font), Kind.PRI, Modifier.weight(1f), enabled = any && !busy) { run(false) }
             Btn(stringResource(R.string.share_font), Kind.SEC, enabled = any && !busy) { run(true) }

@@ -171,8 +171,9 @@ class Store(ctx: Context) {
                 if (f.exists()) {
                     val o = JSONObject(f.readText())
                     val rows = o.optJSONArray("r")
-                    t[i] = TextEntry(if (o.isNull("model")) null else o.getString("model"), strokes(o.getJSONArray("s")),
-                        (0 until (rows?.length() ?: 0)).map { rows!!.getInt(it) })
+                    // Mesure.rerow corrige aussi les traits mal rangés par les versions précédentes.
+                    t[i] = Measure.rerow(TextEntry(if (o.isNull("model")) null else o.getString("model"), strokes(o.getJSONArray("s")),
+                        (0 until (rows?.length() ?: 0)).map { rows!!.getInt(it) }))
                 }
             }
             val p = if (prefs.contains("pen.w")) Pen(prefs.getFloat("pen.w", 0f), prefs.getFloat("pen.p", 0f), prefs.getFloat("pen.x", 0f), prefs.getFloat("pen.t", 0f)) else null
@@ -375,15 +376,28 @@ object Measure {
 
     fun toReview(store: Store, items: List<Item>) = items.filter { it -> store.traces(it).any { t -> t != null && !t.empty && flag(it, t) != Flag.OK } }
 
+    /**
+     * Écart minimal entre deux mots : 0,4 fois la hauteur médiane des traits, ce qui donne 1,6 mm pour une écriture
+     * à la taille du gabarit, moins pour une écriture plus petite.
+     */
+    fun wordGap(e: TextEntry): Float = strokeHeight(e.strokes)?.let { (0.4f * it).coerceIn(0.4f, 2.4f) } ?: WORD_GAP
+
+    /** Hauteur médiane des traits de plus de 0,8 mm : la taille réelle de l'écriture, quelle que soit sa position sur les lignes. */
+    fun strokeHeight(list: List<Stroke>): Float? {
+        val h = list.map { it.maxY - it.minY }.filter { it > 0.8f }.sorted()
+        return if (h.size < 3) null else h[h.size / 2]
+    }
+
     /** Espaces entre les mots : écarts horizontaux nets entre groupes de traits (x continus sur les lignes). */
     fun wordGaps(e: TextEntry): List<Float> {
+        val gapMin = wordGap(e)
         val byRow = e.strokes.indices.groupBy { e.rows.getOrElse(it) { 0 } }
         val gaps = mutableListOf<Float>()
         byRow.values.forEach { idx ->
             val spans = idx.map { e.strokes[it].minX to e.strokes[it].maxX }.sortedBy { it.first }
             var end = Float.NaN
             spans.forEach { (a, b) ->
-                if (!end.isNaN() && a - end > WORD_GAP) gaps += a - end
+                if (!end.isNaN() && a - end > gapMin) gaps += a - end
                 end = if (end.isNaN()) b else maxOf(end, b)
             }
         }
@@ -392,6 +406,28 @@ object Measure {
 
     const val WORD_GAP = 1.6f
 
+    /** Écart vertical entre deux lignes de texte, en mm (lignes de base à 95, 210, 325 dp ; 9 dp par mm). */
+    const val ROW_DY = 115f / 9f
+
+    /**
+     * Range un trait de texte dans la ligne où il est écrit. Le trait est d'abord attribué à la bande où le stylet
+     * se pose ; or une boucle de l ou de h, un point ou un accent commence souvent dans la bande de la ligne du dessus.
+     * Un trait situé tout entier à plus de 2,5 mm sous la ligne de base de sa ligne appartient à la ligne suivante
+     * (même un jambage descendant commence au-dessus).
+     */
+    fun rerow(z0: Int, st0: Stroke, rows: Int = 3): Pair<Int, Stroke> {
+        var z = z0; var top = st0.minY
+        while (z < rows - 1 && top > 2.5f) { z++; top -= ROW_DY }
+        if (z == z0) return z to st0
+        val dx = (z - z0) * ROW_MM; val dy = (z0 - z) * ROW_DY
+        return z to Stroke(st0.p.copyOf().also { p -> for (i in 0 until st0.n) { p[i * 5] += dx; p[i * 5 + 1] += dy } })
+    }
+
+    fun rerow(e: TextEntry): TextEntry {
+        val out = e.strokes.indices.map { rerow(e.rows.getOrElse(it) { 0 }, e.strokes[it]) }
+        return TextEntry(e.model, out.map { it.second }, out.map { it.first })
+    }
+
     /** Indices des traits du dernier mot écrit (ceux qui touchent le dernier groupe). */
     fun lastWord(e: TextEntry): Set<Int> {
         if (e.strokes.isEmpty()) return emptySet()
@@ -399,11 +435,12 @@ object Measure {
         val row = e.rows.getOrElse(last) { 0 }
         var a = e.strokes[last].minX; var b = e.strokes[last].maxX
         val out = mutableSetOf(last)
+        val gap = wordGap(e)
         var grew = true
         while (grew) {
             grew = false
             e.strokes.forEachIndexed { i, s ->
-                if (i !in out && e.rows.getOrElse(i) { 0 } == row && s.maxX > a - WORD_GAP && s.minX < b + WORD_GAP) {
+                if (i !in out && e.rows.getOrElse(i) { 0 } == row && s.maxX > a - gap && s.minX < b + gap) {
                     out += i; a = minOf(a, s.minX); b = maxOf(b, s.maxX); grew = true
                 }
             }
