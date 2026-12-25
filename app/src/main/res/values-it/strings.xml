@@ -169,7 +169,7 @@
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d%%</string>
     <string name="reset_title">Ricominciare da zero</string>
-    <string name="reset_sub">Cancella tutte le lettere, il testo di collegamento e la taratura della penna. Il nome del font, queste impostazioni e l\'abbinamento con il Mac restano.</string>
+    <string name="reset_sub">Cancella tutte le lettere, il testo di collegamento, la taratura della penna, la firma e i nomi. Restano queste impostazioni e l\'abbinamento con il Mac.</string>
     <string name="reset_btn">Cancella tutto…</string>
     <string name="reset_ask">Cancellare tutto? Non si potrà tornare indietro.</string>
     <string name="reset_yes">Sì, cancella tutto</string>
@@ -211,4 +211,5 @@
     <string name="sign_save">Salva</string>
     <string name="sign_saved">✓ %1$s, in Documents/mPLUME</string>
     <string name="sign_todo">da firmare</string>
+    <string name="sign_name">Nome della firma</string>
 </resources>

@@ -155,6 +155,8 @@ class Store(ctx: Context) {
     fun chooseTheme(v: String) { theme = v; prefs.edit().putString("theme", v).apply() }
     fun chooseMode(v: String) { mode = v; prefs.edit().putString("mode", v).apply() }
     fun saveName(v: String) { name = v; prefs.edit().putString("name", v).apply() }
+    var signName by mutableStateOf(prefs.getString("sign.name", "")!!); private set
+    fun saveSignName(v: String) { signName = v; prefs.edit().putString("sign.name", v).apply() }
 
     fun load() {
         io.execute {
@@ -262,13 +264,14 @@ class Store(ctx: Context) {
         write(f, b.toString())
     }
 
-    /** Repartir de zéro : lettres, texte de liaison et stylo. Nom, réglages et jumelage restent. */
+    /** Repartir de zéro : lettres, texte de liaison, stylo, signature et noms. Réglages et jumelage restent. */
     fun reset() {
-        glyphs.clear(); texts.fill(null); pen = null; version++
-        prefs.edit().remove("pen.w").remove("pen.p").remove("pen.x").remove("pen.t").apply()
+        glyphs.clear(); texts.fill(null); signs.fill(null); pen = null; name = ""; signName = ""; version++
+        prefs.edit().remove("pen.w").remove("pen.p").remove("pen.x").remove("pen.t").remove("name").remove("sign.name").apply()
         io.execute {
             File(dir, "glyphs").listFiles()?.forEach { it.delete() }
             File(dir, "text").listFiles()?.forEach { it.delete() }
+            File(dir, "signature.json").delete()
         }
     }
 

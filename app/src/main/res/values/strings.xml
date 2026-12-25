@@ -169,7 +169,7 @@
     <string name="deg">%1$d°</string>
     <string name="pct">%1$d%%</string>
     <string name="reset_title">Start over</string>
-    <string name="reset_sub">Erases every letter, the joining text and the pen setup. The font name, these settings and the Mac pairing are kept.</string>
+    <string name="reset_sub">Erases every letter, the joining text, the pen setup, the signature and both names. These settings and the Mac pairing are kept.</string>
     <string name="reset_btn">Erase everything…</string>
     <string name="reset_ask">Erase everything? This can\'t be undone.</string>
     <string name="reset_yes">Yes, erase everything</string>
@@ -211,4 +211,5 @@
     <string name="sign_save">Save</string>
     <string name="sign_saved">✓ %1$s, in Documents/mPLUME</string>
     <string name="sign_todo">not signed yet</string>
+    <string name="sign_name">Signature name</string>
 </resources>

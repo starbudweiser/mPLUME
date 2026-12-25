@@ -1,5 +1,8 @@
 package fr.stephan.mplume
 
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.text.BasicTextField
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -178,6 +181,14 @@ fun SignScreen(app: App) {
             }
         }
         Card {
+            Txt(stringResource(R.string.sign_name), 16.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+            BasicTextField(s.signName, { s.saveSignName(it.take(60)); status = null }, singleLine = true, textStyle = TextStyle(color = p.tx, fontSize = 20.sp),
+                cursorBrush = SolidColor(p.acc),
+                modifier = Modifier.padding(bottom = 12.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(p.sunk).padding(horizontal = 16.dp),
+                decorationBox = { inner -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    if (s.signName.isEmpty()) Txt(stringResource(R.string.sign_file), 20.sp, p.mu)
+                    inner()
+                } })
             Txt(stringResource(R.string.sign_format), 16.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
             Seg(Sign.Format.entries.map { it.name }, s.signFormat) { s.chooseSign(format = it); status = null }
             val st = status

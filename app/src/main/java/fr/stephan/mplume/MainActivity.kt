@@ -273,8 +273,8 @@ class App(val act: MainActivity, val store: Store) {
     fun saveSign(version: Int, share: Boolean, done: (Boolean, String) -> Unit) {
         val main = Handler(Looper.getMainLooper())
         val f = Sign.Format.entries[store.signFormat]
-        val who = store.name.trim()
-        val family = if (who.isEmpty()) act.getString(R.string.sign_file) else act.getString(R.string.sign_file) + " " + who
+        val who = store.signName.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim()
+        val family = if (who.isEmpty()) act.getString(R.string.sign_file) else who
         val suffix = if (f == Sign.Format.TTF || version == 0) "" else " - " + act.getString(if (version == 1) R.string.sign_v2 else R.string.sign_v3).lowercase(locale)
         val traces = (0 until 3).map { store.sign(it) }
         val weight = Sign.WEIGHTS[store.signWeight]; val color = Sign.COLORS[store.signColor]
