@@ -28,6 +28,7 @@ sealed class Scr {
     data class TextS(val i: Int) : Scr()
     data class Review(val item: Item, val back: Scr) : Scr()
     data object Send : Scr()
+    data object SignS : Scr()
     data object Settings : Scr()
 }
 
@@ -239,11 +240,38 @@ class App(val act: MainActivity, val store: Store) {
         connect { pipe ->
             pipe.use {
                 ui { phase = Phase.Sending(pipe.via) }
-                val bytes = Mplume.build(store, name, lang, model, dpi).toByteArray(Charsets.UTF_8)
+                val bytes = Mplume.build(store, name, lang, model, dpi, signature = true).toByteArray(Charsets.UTF_8)
                 val file = Link.send(act, pipe, name, bytes)
                 ui { phase = Phase.Done(file) }
             }
         }
+    }
+
+    /** Signature en PNG, PDF (version choisie) ou TTF (toutes les versions écrites). */
+    fun saveSign(version: Int, share: Boolean, done: (Boolean, String) -> Unit) {
+        val main = Handler(Looper.getMainLooper())
+        val f = Sign.Format.entries[store.signFormat]
+        val who = store.name.trim()
+        val family = if (who.isEmpty()) act.getString(R.string.sign_file) else act.getString(R.string.sign_file) + " " + who
+        val suffix = if (f == Sign.Format.TTF || version == 0) "" else " - " + act.getString(if (version == 1) R.string.sign_v2 else R.string.sign_v3).lowercase(locale)
+        val traces = (0 until 3).map { store.sign(it) }
+        val weight = Sign.WEIGHTS[store.signWeight]; val color = Sign.COLORS[store.signColor]
+        Thread {
+            val r = runCatching {
+                val bytes = when (f) {
+                    Sign.Format.PNG -> Sign.png(traces[version]!!, weight, color)
+                    Sign.Format.PDF -> Sign.pdf(traces[version]!!, weight, color)
+                    Sign.Format.TTF -> FontFile.ttf(Sign.font(traces, weight, family))
+                }
+                val file = Mplume.fileName(family.take(48) + suffix, f.ext)
+                if (share) main.post { runCatching { Mplume.shareBytes(act, file, bytes, f.mime) } } else Mplume.saveBytes(act, file, bytes, f.mime)
+                file
+            }
+            main.post {
+                r.fold({ done(true, if (share) "" else act.getString(R.string.sign_saved, it)) },
+                    { done(false, act.getString(R.string.save_failed, it.message ?: it.javaClass.simpleName)) })
+            }
+        }.start()
     }
 
     fun export(name: String, share: Boolean, done: (Boolean, String) -> Unit) {
@@ -266,7 +294,7 @@ class App(val act: MainActivity, val store: Store) {
 
 class MainActivity : ComponentActivity() {
     private var app: App? = null
-    private val guard = PalmGuard { app?.screen.let { it is Scr.Cap || it is Scr.TextS } }
+    private val guard = PalmGuard { app?.screen.let { it is Scr.Cap || it is Scr.TextS || it is Scr.SignS } }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         val out = guard.filter(ev)
@@ -332,6 +360,7 @@ private fun Root(app: App) {
         is Scr.TextS -> TextScreen(app, s.i)
         is Scr.Review -> ReviewScreen(app, s.item, s.back)
         Scr.Send -> SendScreen(app)
+        Scr.SignS -> SignScreen(app)
         Scr.Settings -> SettingsScreen(app)
     }
 }

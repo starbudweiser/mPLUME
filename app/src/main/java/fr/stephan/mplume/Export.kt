@@ -13,7 +13,7 @@ import java.io.File
  * Coordonnées en mm du gabarit, y vers le bas, origine x au bord gauche de la zone d'écriture, y = 0 sur la ligne de base.
  */
 object Mplume {
-    fun build(store: Store, name: String, lang: String, model: String, dpi: Int): String {
+    fun build(store: Store, name: String, lang: String, model: String, dpi: Int, signature: Boolean = false): String {
         val all = Tpl.all.flatMap { store.traces(it).filterNotNull().filter { t -> !t.empty }.flatMap { t -> t.strokes } }
         val pen = store.pen ?: run {
             val pm = Measure.pressure(all) ?: .5f
@@ -49,7 +49,19 @@ object Mplume {
             b.append("{\"model\":").append(e.model?.let { Json.str(it) } ?: "null").append(",\"strokes\":[")
             Store.appendStrokes(b, e.strokes, true); b.append("]}")
         }
-        b.append("],\"metrics\":{\"baselineMM\":0,\"xHeightMM\":6,\"capHeightMM\":9,\"descenderMM\":4}}")
+        b.append(']')
+        // Seulement vers le Mac, par la liaison chiffrée : une signature n'a pas à voyager dans un fichier partagé.
+        if (signature && store.signed) {
+            b.append(",\"signature\":{\"weight\":").append(Json.num(Sign.WEIGHTS[store.signWeight], 2))
+                .append(",\"color\":").append(Json.str("#%06X".format(Sign.COLORS[store.signColor] and 0xFFFFFF))).append(",\"versions\":[")
+            for (i in 0 until 3) {
+                if (i > 0) b.append(',')
+                val t = store.sign(i)
+                if (t == null) b.append("null") else { b.append("{\"strokes\":["); Store.appendStrokes(b, t.strokes, true); b.append("]}") }
+            }
+            b.append("]}")
+        }
+        b.append(",\"metrics\":{\"baselineMM\":0,\"xHeightMM\":6,\"capHeightMM\":9,\"descenderMM\":4}}")
         return b.toString()
     }
 

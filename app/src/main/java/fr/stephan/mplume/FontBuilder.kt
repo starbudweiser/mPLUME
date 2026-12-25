@@ -41,27 +41,39 @@ object FontBuilder {
     // ---------------- Tracé → contours ----------------
 
     /** Union des formes du stylo (disques aux points, quadrilatères entre eux), puis contours simplifiés, y vers le haut. */
-    fun outline(trace: Trace): List<Contour> {
+    fun outline(trace: Trace, k: Float = K, weight: Float = 1f): List<Contour> {
+        val merged = Path()
+        if (!merged.op(shapes(trace, k, weight, 6f), Path(), Path.Op.UNION)) return emptyList()
+        return contours(merged)
+    }
+
+    /** L'encre d'un tracé, k unités par mm : disques et quadrilatères de même sens. [step] : écart minimal entre deux points. */
+    fun shapes(trace: Trace, k: Float, weight: Float, step: Float): Path {
         val shapes = Path().apply { fillType = Path.FillType.WINDING }
         trace.strokes.forEach { s ->
             var px = Float.NaN; var py = 0f; var pw = 0f
             for (i in 0 until s.n) {
-                val x = s.x(i) * K; val y = s.y(i) * K
-                val w = Measure.inkWidth(Measure.NIB, s.pr(i)) * K
-                if (!px.isNaN() && Math.hypot((x - px).toDouble(), (y - py).toDouble()) < 6 && i < s.n - 1) continue
+                val x = s.x(i) * k; val y = s.y(i) * k
+                val w = Measure.inkWidth(Measure.NIB * weight, s.pr(i)) * k
+                if (!px.isNaN() && Math.hypot((x - px).toDouble(), (y - py).toDouble()) < step && i < s.n - 1) continue
                 shapes.addCircle(x, y, w / 2, Path.Direction.CW)
                 if (!px.isNaN()) quad(shapes, px, py, pw, x, y, w)
                 px = x; py = y; pw = w
             }
         }
-        val merged = Path()
-        if (!merged.op(shapes, Path(), Path.Op.UNION)) return emptyList()
+        return shapes
+    }
+
+    private fun contours(merged: Path): List<Contour> {
         val pts = merged.approximate(0.6f)
         val raw = mutableListOf<MutableList<Pair<Float, Float>>>()
         var i = 0
         while (i < pts.size) {
             val f = pts[i]; val x = pts[i + 1]; val y = pts[i + 2]
-            if (raw.isEmpty() || (i > 0 && f == pts[i - 3])) raw += mutableListOf<Pair<Float, Float>>()
+            // Un nouveau contour : même abscisse que le point précédent mais ailleurs. Un segment de longueur nulle
+            // (même abscisse, même endroit) n'en est pas un : le prendre pour tel ferme le contour par une corde.
+            if (raw.isEmpty() || (i > 0 && f == pts[i - 3] && Math.hypot((x - pts[i - 2]).toDouble(), (y - pts[i - 1]).toDouble()) > 0.05))
+                raw += mutableListOf<Pair<Float, Float>>()
             raw.last() += x to y
             i += 3
         }
@@ -189,7 +201,7 @@ object FontBuilder {
 
     private fun name(cp: Int) = if (cp in 0x21..0x7E && Character.isLetterOrDigit(cp)) String(Character.toChars(cp)) else "uni%04X".format(cp)
 
-    private fun notdef(): Glyph {
+    fun notdef(): Glyph {
         val w = 500; val t = 50; val h = 675
         fun rect(x0: Int, y0: Int, x1: Int, y1: Int) = Contour(intArrayOf(x0, x0, x1, x1), intArrayOf(y0, y1, y1, y0))
         return Glyph(".notdef", null, w, listOf(rect(t, 0, w - t, h), rect(2 * t, t, w - 2 * t, h - t).reversed()))

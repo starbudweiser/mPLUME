@@ -252,7 +252,7 @@ fun SendScreen(app: App) {
                 modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp)).background(p.sunk).padding(horizontal = 16.dp),
                 decorationBox = { inner -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { inner() } })
         }
-        MacCard(app, name.ifBlank { def }, any)
+        MacCard(app, name.ifBlank { def }, any || s.signed)
         FontCard(app, name.ifBlank { def }, any)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Btn(stringResource(R.string.save_file), Kind.SEC, Modifier.weight(1f), enabled = any) {

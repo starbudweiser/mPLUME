@@ -178,4 +178,27 @@
     <string name="harmo_sub">Evens out letters written larger or smaller than the others, without changing their shape. Capitals, digits and tall letters are brought back into proportion.</string>
     <string name="harmo_on">Evened out</string>
     <string name="harmo_off">As written</string>
+    <string name="sign_title">My signature</string>
+    <string name="sign_sub">PNG, PDF or TTF font</string>
+    <string name="sign_file">Signature</string>
+    <string name="sign_v1">Signature</string>
+    <string name="sign_v2">Initials</string>
+    <string name="sign_v3">Variant</string>
+    <string name="sign_undo">↶ Erase stroke</string>
+    <string name="sign_clear">Start again</string>
+    <string name="sign_restore">Bring back</string>
+    <string name="sign_stroke">Stroke</string>
+    <string name="sign_thin">Thin</string>
+    <string name="sign_normal">Normal</string>
+    <string name="sign_thick">Thick</string>
+    <string name="sign_black">Black</string>
+    <string name="sign_night">Midnight</string>
+    <string name="sign_blue">Blue</string>
+    <string name="sign_format">Format</string>
+    <string name="sign_png">No background, 2000 px wide, to place on a document.</string>
+    <string name="sign_pdf">Vector outline, sharp at any size, cropped to the ink.</string>
+    <string name="sign_ttf">Font: type a for the signature, b for the initials, c for the variant.</string>
+    <string name="sign_save">Save</string>
+    <string name="sign_saved">✓ %1$s, in Documents/mPLUME</string>
+    <string name="sign_todo">not signed yet</string>
 </resources>

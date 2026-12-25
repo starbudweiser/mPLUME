@@ -287,6 +287,56 @@ def envoyer_mac():
     print(t); shot("08-envoye")
 
 
+def actif(label):
+    """État d'un bouton Compose : le libellé se dit toujours actif, il faut regarder aussi ses parents."""
+    nodes()
+    root = ET.fromstring(subprocess.run(["adb", "exec-out", "cat /sdcard/mplume-ui.xml"], capture_output=True).stdout.decode("utf-8", "replace"))
+    def walk(n, ok):
+        ok = ok and n.get("enabled", "true") == "true"
+        if n.get("text") == label: return ok
+        for c in n:
+            r = walk(c, ok)
+            if r is not None: return r
+    return walk(root, True)
+
+
+def signature():
+    """Signature et paraphe d'essai, trois formats récupérés dans dev/work/controles, puis tout est effacé dans l'appli."""
+    accueil()
+    sh("input touchscreen swipe 600 1500 600 300 200"); time.sleep(0.8); shot("20-accueil-signature")
+    for _ in range(4):
+        time.sleep(1)
+        if "à signer" in texts(): break
+    else: raise SystemExit("une signature existe déjà : essai abandonné")
+    tap("Ma signature"); shot("21-signature-vide")
+    b, _ = find(desc="Zone d'écriture au stylet")
+    b = b or next(x for t, d, x, e in nodes() if d and x[3] - x[1] > 350)
+    x0, y0, w, h = b[0], b[1], b[2] - b[0], b[3] - b[1]; base = y0 + .64 * h
+    X = lambda u: x0 + w * u; Y = lambda mm: base + mm * 10.6
+    stroke([(X(.2 + .07 * math.cos(a)), Y(-9 - 9 * math.sin(a))) for a in [.5 + 5.4 * i / 16 for i in range(17)]])
+    stroke([(X(.27 + .5 * i / 28), Y(-3.5 + (3.5 * math.cos(i * 1.1)) * (1 - i / 40))) for i in range(29)])
+    stroke([(X(.8 - .62 * i / 8), Y(5 - 2 * i / 8)) for i in range(9)])
+    tap("Paraphe")
+    stroke([(X(.45 + .1 * math.cos(a)), Y(-9 - 9 * math.sin(a))) for a in [.5 + 6.5 * i / 18 for i in range(19)]])
+    tap("Signature"); shot("22-signature")
+    for f in ("PNG", "PDF", "TTF"):
+        tap(f); tap("Enregistrer")
+        for _ in range(20):
+            t = [x for x in texts() if x.startswith("✓ ") or "enregistrer" in x.lower() and ":" in x]
+            if t: break
+        print(f, t)
+        name = t[0][2:].rsplit(", dans", 1)[0]
+        subprocess.run(["adb", "pull", "/sdcard/Documents/mPLUME/" + name, os.path.join(OUT, "signature." + f.lower())], check=True, capture_output=True)
+    shot("23-signature-enregistree")
+
+
+def signature_effacer():
+    accueil(); sh("input touchscreen swipe 600 1500 600 300 200"); time.sleep(0.8); tap("Ma signature")
+    tap("Recommencer"); print("Rétablir proposé :", bool(find("Rétablir")[0])); tap("Rétablir"); print("revenue :", actif("Recommencer")); tap("Recommencer")
+    tap("Paraphe"); tap("Recommencer"); tap("PNG")
+    print("Enregistrer désactivé sans encre :", not actif("Enregistrer"))
+
+
 if __name__ == "__main__":
     for step in sys.argv[1:]:
         globals()[step]()

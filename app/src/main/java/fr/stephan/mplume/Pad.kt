@@ -42,10 +42,13 @@ class Pad(context: Context) : View(context) {
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bmp = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    fun set(key: Any, paper: Int, ink: Int, geoFn: (Int, Int) -> Geo, strokes: List<Placed>) {
-        val restyle = key != this.key || paper != paperColor || ink != inkColor
+    /** Épaisseur relative du trait (signature : fin, normal, épais). */
+    private var weight = 1f
+
+    fun set(key: Any, paper: Int, ink: Int, weight: Float, geoFn: (Int, Int) -> Geo, strokes: List<Placed>) {
+        val restyle = key != this.key || paper != paperColor || ink != inkColor || weight != this.weight
         val old = placed
-        this.key = key; this.geoFn = geoFn; paperColor = paper; inkColor = ink; placed = strokes
+        this.key = key; this.geoFn = geoFn; paperColor = paper; inkColor = ink; this.weight = weight; placed = strokes
         if (restyle || cache == null) { rebuild(); return }
         if (same(old, strokes)) return
         if (strokes.size == old.size + 1 && same(old, strokes.subList(0, old.size))) {
@@ -74,7 +77,7 @@ class Pad(context: Context) : View(context) {
 
     private fun drawStroke(c: Canvas, p: FloatArray, n: Int, z: Zone) {
         if (n == 0) return
-        val base = Measure.NIB * z.unit * if (z.xOff != 0f || zoneIsText) TEXT_RATIO else 1f
+        val base = Measure.NIB * weight * z.unit * if (z.xOff != 0f || zoneIsText) TEXT_RATIO else 1f
         fun px(i: Int) = z.left + (p[i * 5] - z.xOff) * z.unit
         fun py(i: Int) = z.base + p[i * 5 + 1] * z.unit
         if (n == 1) { dot.color = inkColor; c.drawCircle(px(0), py(0), Measure.inkWidth(base, p[3]) / 2, dot); return }

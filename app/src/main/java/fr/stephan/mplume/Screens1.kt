@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -21,15 +22,15 @@ import kotlinx.coroutines.delay
 
 /** Papier d'écriture : la vue Pad, posée dans un cadre arrondi. Géométrie en dp de maquette (largeur 560), mise à l'échelle. */
 @Composable
-fun PaperPad(modifier: Modifier, key: Any, strokes: List<Placed>, text: Boolean = false, onDown: () -> Unit = {},
+fun PaperPad(modifier: Modifier, key: Any, strokes: List<Placed>, text: Boolean = false, paper: Color? = null, inkColor: Color? = null, weight: Float = 1f, onDown: () -> Unit = {},
              onStroke: (Int, Stroke) -> Unit, geo: (w: Int, h: Int, f: Float) -> Geo) {
     val p = LocalPal.current
     val desc = stringResource(R.string.pad_desc)
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.paper).semantics { contentDescription = desc }) {
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(paper ?: p.paper).semantics { contentDescription = desc }) {
         AndroidView(factory = { Pad(it) }, modifier = Modifier.fillMaxSize(), update = { pad ->
             pad.contentDescription = desc
             pad.onStroke = onStroke; pad.onDown = onDown; pad.zoneIsText = text
-            pad.set(key, p.paper.toArgb(), p.ink.toArgb(), { w, h -> geo(w, h, w / 560f) }, strokes)
+            pad.set(key, (paper ?: p.paper).toArgb(), (inkColor ?: p.ink).toArgb(), weight, { w, h -> geo(w, h, w / 560f) }, strokes)
         })
     }
 }
@@ -71,6 +72,7 @@ fun HomeScreen(app: App) {
             val t = s.textCount
             ChapRow(if (t == 8) "✓" else "7", t == 8, stringResource(R.string.ch_text), t / 8f, "$t/8", target is Scr.TextS) { app.openText() }
         }
+        SignCard(app)
     }
 }
 

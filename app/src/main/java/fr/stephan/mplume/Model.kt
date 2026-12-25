@@ -176,9 +176,14 @@ class Store(ctx: Context) {
                         (0 until (rows?.length() ?: 0)).map { rows!!.getInt(it) }))
                 }
             }
+            val sg = arrayOfNulls<Trace>(3)
+            runCatching {
+                val f = File(dir, "signature.json")
+                if (f.exists()) { val arr = JSONObject(f.readText()).getJSONArray("t"); for (i in 0 until 3) if (!arr.isNull(i)) sg[i] = Trace(strokes(arr.getJSONArray(i))) }
+            }
             val p = if (prefs.contains("pen.w")) Pen(prefs.getFloat("pen.w", 0f), prefs.getFloat("pen.p", 0f), prefs.getFloat("pen.x", 0f), prefs.getFloat("pen.t", 0f)) else null
             main.post {
-                glyphs.clear(); glyphs.putAll(g); t.copyInto(texts); pen = p
+                glyphs.clear(); glyphs.putAll(g); t.copyInto(texts); sg.copyInto(signs); pen = p
                 loaded = true; version++
             }
         }
@@ -218,13 +223,33 @@ class Store(ctx: Context) {
 
     private fun put(item: Item, t: Array<Trace?>) {
         glyphs[item.key] = t; version++
+        write(File(dir, "glyphs/${item.key}.json"), tracesJson(t))
+    }
+
+    private fun tracesJson(t: Array<Trace?>): String {
         val body = StringBuilder("{\"t\":[")
         t.forEachIndexed { i, tr ->
             if (i > 0) body.append(',')
             if (tr == null || tr.empty) body.append("null") else { body.append('['); appendStrokes(body, tr.strokes, false); body.append(']') }
         }
-        body.append("]}")
-        write(File(dir, "glyphs/${item.key}.json"), body.toString())
+        return body.append("]}").toString()
+    }
+
+    // ---- Signature : trois versions (signature, paraphe, variante), à part de l'écriture
+
+    private val signs = arrayOfNulls<Trace>(3)
+    var signWeight by mutableIntStateOf(prefs.getInt("sign.w", 1)); private set
+    var signColor by mutableIntStateOf(prefs.getInt("sign.c", 1)); private set
+    var signFormat by mutableIntStateOf(prefs.getInt("sign.f", 0)); private set
+    fun chooseSign(weight: Int = signWeight, color: Int = signColor, format: Int = signFormat) {
+        signWeight = weight; signColor = color; signFormat = format
+        prefs.edit().putInt("sign.w", weight).putInt("sign.c", color).putInt("sign.f", format).apply()
+    }
+    fun sign(i: Int): Trace? = signs[i]
+    val signed get() = signs.any { it != null }
+    fun setSign(i: Int, t: Trace?) {
+        signs[i] = t?.takeIf { !it.empty }; version++
+        write(File(dir, "signature.json"), tracesJson(signs))
     }
 
     fun setText(i: Int, e: TextEntry?) {

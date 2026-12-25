@@ -178,4 +178,27 @@
     <string name="harmo_sub">Iguala las letras escritas más grandes o más pequeñas que las demás, sin cambiar su forma. Mayúsculas, cifras y letras altas recuperan proporciones regulares.</string>
     <string name="harmo_on">Igualado</string>
     <string name="harmo_off">Tal como se escribió</string>
+    <string name="sign_title">Mi firma</string>
+    <string name="sign_sub">PNG, PDF o fuente TTF</string>
+    <string name="sign_file">Firma</string>
+    <string name="sign_v1">Firma</string>
+    <string name="sign_v2">Rúbrica</string>
+    <string name="sign_v3">Variante</string>
+    <string name="sign_undo">↶ Borrar el trazo</string>
+    <string name="sign_clear">Empezar de nuevo</string>
+    <string name="sign_restore">Recuperar</string>
+    <string name="sign_stroke">Trazo</string>
+    <string name="sign_thin">Fino</string>
+    <string name="sign_normal">Normal</string>
+    <string name="sign_thick">Grueso</string>
+    <string name="sign_black">Negro</string>
+    <string name="sign_night">Azul noche</string>
+    <string name="sign_blue">Azul</string>
+    <string name="sign_format">Formato</string>
+    <string name="sign_png">Imagen sin fondo, 2000 px de ancho, para un documento.</string>
+    <string name="sign_pdf">Trazo vectorial, nítido a cualquier tamaño, ajustado a la tinta.</string>
+    <string name="sign_ttf">Fuente: escriba a para la firma, b la rúbrica, c la variante.</string>
+    <string name="sign_save">Guardar</string>
+    <string name="sign_saved">✓ %1$s, en Documents/mPLUME</string>
+    <string name="sign_todo">sin firmar</string>
 </resources>
