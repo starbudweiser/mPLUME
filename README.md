@@ -2,7 +2,7 @@
 
 ## About
 
-mPLUME is an Android app that turns your handwriting into a font. You write each character three times with the stylus, then copy eight sentences so the joins between letters can be learned. The app works on the tablet alone: it can build a TTF, OTF or WOFF font right away, with the three samples taking turns in the text and the letters joined the way you write them. It can also export your strokes as a `.mplume` file for mFONTS on the Mac, which builds a fuller font with kerning.
+mPLUME is an Android app that turns your handwriting into a font. You write each character three times with the stylus, then copy eight sentences so the joins between letters can be learned. The app works on the tablet alone: it can build a TTF, OTF or WOFF font right away, with the three samples taking turns in the text and the letters joined the way you write them. It can also export your strokes as a `.mplume` file for mFONTS on the Mac, which builds a fuller font with kerning. It can also keep your signature and save it as a PNG, a PDF or a TTF font.
 
 Made first for the Huion Note E (e-paper, Android 15): no animation, strong contrast, buttons instead of sliders. Only the stylus writes; fingers and palm are ignored. Part of the DESKTOP MAC TOOLKIT family, alongside mFONTS.
 
