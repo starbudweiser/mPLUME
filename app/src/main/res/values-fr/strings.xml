@@ -135,7 +135,7 @@
 
     <string name="pad_desc">Zone d\'écriture</string>
     <string name="font_here">Fabriquer la police ici</string>
-    <string name="font_here_sub">La tablette sait aussi fabriquer la police toute seule, sans le Mac : trois tracés par lettre qui alternent, accents composés pour les lettres manquantes. Liaisons et crénage restent du ressort de mFONTS.</string>
+    <string name="font_here_sub">La tablette sait aussi fabriquer la police toute seule, sans le Mac : trois tracés par lettre qui alternent, accents composés pour les lettres manquantes. Le crénage reste du ressort de mFONTS.</string>
     <string name="make_font">Créer la police</string>
     <string name="share_font">Partager</string>
     <string name="font_making">Fabrication de la police…</string>
@@ -178,6 +178,16 @@
     <string name="harmo_sub">Ramène à la même hauteur les lettres écrites plus grandes ou plus petites que les autres, sans changer leur forme. Capitales, chiffres et grandes lettres retrouvent des proportions régulières.</string>
     <string name="harmo_on">Harmonisée</string>
     <string name="harmo_off">Telle qu\'écrite</string>
+    <string name="link_title">Liaisons</string>
+    <string name="link_sub">Relie les lettres d\'un trait continu, en prolongeant vos traits. Si votre écriture est détachée, les lettres ne changent pas.</string>
+    <string name="link_on">Liées</string>
+    <string name="link_off">Séparées</string>
+    <string name="link_font">Lier une police existante…</string>
+    <string name="link_font_sub">Pour une police TTF ou OTF faite avec mPLUME ou mFONTS. Le fichier d\'origine est conservé.</string>
+    <string name="link_name">%1$s liée</string>
+    <string name="link_apart">Écriture détachée : lettres laissées telles quelles.</string>
+    <string name="link_already">Cette police est déjà liée.</string>
+    <string name="link_unread">Ce fichier n\'est pas une police TTF ou OTF lisible.</string>
     <string name="sign_title">Ma signature</string>
     <string name="sign_sub">PNG, PDF ou police TTF</string>
     <string name="sign_file">Signature</string>

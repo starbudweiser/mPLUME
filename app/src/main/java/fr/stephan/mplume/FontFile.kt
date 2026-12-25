@@ -20,13 +20,15 @@ class Bytes {
 
 /**
  * Écriture des fichiers de police : TrueType (glyf), OpenType CFF, WOFF 1.0.
- * Porté de FontWriter.swift (mFONTS), avec en plus CFF, WOFF et la fonction calt qui fait tourner les 3 tracés.
+ * Porté de FontWriter.swift (mFONTS), avec en plus CFF, WOFF et la fonction calt qui fait tourner les 3 tracés et choisit les liaisons.
  */
 object FontFile {
     enum class Format(val ext: String, val mime: String) { TTF("ttf", "font/ttf"), OTF("otf", "font/otf"), WOFF("woff", "font/woff") }
 
     const val ASC = 950
     const val DESC = -300
+    /** Marque d'une police liée, dans son numéro de version : elle ne se lie pas deux fois. */
+    const val LINKED = "; liaisons"
 
     fun write(f: FontBuilder.Font, format: Format): ByteArray = when (format) {
         Format.TTF -> ttf(f)
@@ -69,9 +71,22 @@ object FontFile {
             var end = -1
             g.contours.forEach { end += it.n; glyf.u16(end) }
             glyf.u16(0)
-            repeat(g.points) { glyf.u8(1) }       // tous sur la courbe, coordonnées en int16
-            var px = 0; g.contours.forEach { c -> for (i in 0 until c.n) { glyf.i16(c.x[i] - px); px = c.x[i] } }
-            var py = 0; g.contours.forEach { c -> for (i in 0 until c.n) { glyf.i16(c.y[i] - py); py = c.y[i] } }
+            // Points tous sur la courbe ; écarts courts sur un octet et drapeaux répétés, comme le prévoit le format.
+            val flags = ArrayList<Int>(); val xs = Bytes(); val ys = Bytes(); var px = 0; var py = 0
+            fun put(d: Int, b: Bytes, short: Int, same: Int): Int = when {
+                d == 0 -> same
+                d in -255..255 -> { b.u8(Math.abs(d)); short or (if (d > 0) same else 0) }
+                else -> { b.i16(d); 0 }
+            }
+            g.contours.forEach { c -> for (i in 0 until c.n) { flags += 1 or put(c.x[i] - px, xs, 2, 16) or put(c.y[i] - py, ys, 4, 32); px = c.x[i]; py = c.y[i] } }
+            var i = 0
+            while (i < flags.size) {
+                var r = 0
+                while (r < 255 && i + r + 1 < flags.size && flags[i + r + 1] == flags[i]) r++
+                if (r > 1) { glyf.u8(flags[i] or 8).u8(r) } else { r = 0; glyf.u8(flags[i]) }
+                i += r + 1
+            }
+            glyf.bytes(xs.toArray()).bytes(ys.toArray())
             glyf.pad4()
         }
         loca.u32(glyf.size.toLong())
@@ -146,7 +161,7 @@ object FontFile {
             .bytes(charset).bytes(charStrings).bytes(priv).toArray()
     }
 
-    // ---------------- GSUB : calt fait tourner tracé 1, 2, 3 ----------------
+    // ---------------- GSUB : calt fait tourner tracé 1, 2, 3, puis lie les lettres ----------------
 
     private fun coverage(gids: List<Int>) = Bytes().u16(1).u16(gids.size).apply { gids.forEach { u16(it) } }.toArray()
 
@@ -157,14 +172,6 @@ object FontFile {
         return Bytes().u16(2).u16(head).u16(sorted.size).apply { sorted.forEach { u16(it.second) } }.bytes(cov).toArray()
     }
 
-    /** Chaînage format 3 : si le glyphe précédent est dans `back` et le courant dans `input`, appliquer la consultation `lookup`. */
-    private fun chain(back: List<Int>, input: List<Int>, lookup: Int): ByteArray {
-        val c1 = coverage(back.sorted()); val c2 = coverage(input.sorted())
-        val headLen = 2 + 2 + 2 + 2 + 2 + 2 + 2 + 4
-        return Bytes().u16(3).u16(1).u16(headLen).u16(1).u16(headLen + c1.size).u16(0).u16(1).u16(0).u16(lookup)
-            .bytes(c1).bytes(c2).toArray()
-    }
-
     private fun lookup(type: Int, subtables: List<ByteArray>): ByteArray {
         val b = Bytes().u16(type).u16(0).u16(subtables.size)
         var off = 6 + 2 * subtables.size
@@ -173,28 +180,54 @@ object FontFile {
         return b.toArray()
     }
 
+    /** Chaînage format 3 à zéro ou un glyphe de contexte de chaque côté ; [lookup] null : la règle arrête la recherche sans rien changer. */
+    private fun chain(back: Collection<Int>?, input: Collection<Int>, ahead: Collection<Int>?, lookup: Int?): ByteArray {
+        val covs = listOf(back, input, ahead).map { c -> c?.let { coverage(it.toSortedSet().toList()) } }
+        var off = 2 + 2 + (if (back != null) 2 else 0) + 2 + 2 + 2 + (if (ahead != null) 2 else 0) + 2 + (if (lookup != null) 4 else 0)
+        val b = Bytes().u16(3)
+        covs.forEachIndexed { i, c -> b.u16(if (c == null) 0 else 1); if (c != null) { b.u16(off); off += c.size } }
+        if (lookup == null) b.u16(0) else b.u16(1).u16(0).u16(lookup)
+        covs.forEach { if (it != null) b.bytes(it) }
+        return b.toArray()
+    }
+
     private fun gsub(f: FontBuilder.Font): ByteArray? {
-        if (f.alternates.isEmpty()) return null
-        val alt1 = f.alternates.map { it.first to it.second[0] }
-        val alt2 = f.alternates.filter { it.second.size > 1 }.map { it.first to it.second[1] }
-        val defaults = f.glyphs.indices.filter { f.glyphs[it].unicode?.let { cp -> Character.isLetterOrDigit(cp) } == true }
-        val lookups = mutableListOf(lookup(1, listOf(single(alt1))))
-        if (alt2.isNotEmpty()) lookups += lookup(1, listOf(single(alt2)))
-        val subs = mutableListOf<ByteArray>()
-        if (alt2.isNotEmpty()) subs += chain(alt1.map { it.second }, alt2.map { it.first }, 1)
-        if (alt1.isNotEmpty()) subs += chain(defaults, alt1.map { it.first }, 0)
-        val calt = lookups.size
-        lookups += lookup(6, subs)
-        val usable = alt1.isNotEmpty()
+        val j = f.joins
+        if (f.alternates.isEmpty() && j == null) return null
+        val lookups = mutableListOf<ByteArray>(); val calts = mutableListOf<Int>()
+        if (f.alternates.isNotEmpty()) {
+            val alt1 = f.alternates.map { it.first to it.second[0] }
+            val alt2 = f.alternates.filter { it.second.size > 1 }.map { it.first to it.second[1] }
+            val defaults = f.glyphs.indices.filter { f.glyphs[it].unicode?.let { cp -> Character.isLetterOrDigit(cp) } == true }
+            lookups += lookup(1, listOf(single(alt1)))
+            if (alt2.isNotEmpty()) lookups += lookup(1, listOf(single(alt2)))
+            val subs = mutableListOf<ByteArray>()
+            if (alt2.isNotEmpty()) subs += chain(alt1.map { it.second }, alt2.map { it.first }, null, 1)
+            subs += chain(defaults, alt1.map { it.first }, null, 0)
+            calts += lookups.size; lookups += lookup(6, subs)
+        }
+        if (j != null) {
+            // Liaisons : de gauche à droite, chaque minuscule prend la forme qui convient à la lettre d'avant (déjà traitée) et à celle d'après.
+            fun map(m: Map<Int, Int>): Int { lookups += lookup(1, listOf(single(m.toList()))); return lookups.size - 1 }
+            val m = j.isol.keys
+            fun after(high: Boolean) = m.filter { (it in j.high) == high }.flatMap { listOf(it, j.init.getValue(it), j.medh.getValue(it)) } + (if (high) emptyList() else j.caps.values.toList())
+            val low = after(false); val high = after(true)
+            val subs = mutableListOf<ByteArray>()
+            if (high.isNotEmpty()) { subs += chain(high, m, m, map(j.medh)); subs += chain(high, m, null, map(j.finh)) }
+            if (low.isNotEmpty()) { subs += chain(low, m, m, null); subs += chain(low, m, null, map(j.fina)) }
+            subs += chain(null, m, m, map(j.init)); subs += chain(null, m, null, map(j.isol))
+            if (j.caps.isNotEmpty()) subs += chain(null, j.caps.keys, m, map(j.caps))
+            calts += lookups.size; lookups += lookup(6, subs)
+        }
         // ScriptList : DFLT et latn, langue par défaut → fonction 0.
-        val langSys = Bytes().u16(0).u16(0xFFFF).u16(if (usable) 1 else 0).apply { if (usable) u16(0) }.toArray()
+        val langSys = Bytes().u16(0).u16(0xFFFF).u16(1).u16(0).toArray()
         val script = Bytes().u16(4).u16(0).bytes(langSys).toArray()
         val scriptList = Bytes().u16(2).apply {
             val o = 2 + 6 * 2
             bytes("DFLT".toByteArray()); u16(o); bytes("latn".toByteArray()); u16(o + script.size)
         }.bytes(script).bytes(script).toArray()
-        val feature = Bytes().u16(0).u16(1).u16(calt).toArray()
-        val featureList = if (usable) Bytes().u16(1).bytes("calt".toByteArray()).u16(8).bytes(feature).toArray() else Bytes().u16(0).toArray()
+        val feature = Bytes().u16(0).u16(calts.size).apply { calts.forEach { u16(it) } }.toArray()
+        val featureList = Bytes().u16(1).bytes("calt".toByteArray()).u16(8).bytes(feature).toArray()
         val lookupList = Bytes().u16(lookups.size).apply {
             var o = 2 + 2 * lookups.size
             lookups.forEach { u16(o); o += it.size }
@@ -258,7 +291,7 @@ object FontFile {
     }
 
     private fun name(f: FontBuilder.Font): ByteArray {
-        val recs = listOf(1 to f.family, 2 to "Regular", 3 to "mPLUME: ${f.family} Regular 1.000", 4 to "${f.family} Regular", 5 to "Version 1.000", 6 to psName(f.family))
+        val recs = listOf(1 to f.family, 2 to "Regular", 3 to "mPLUME: ${f.family} Regular 1.000", 4 to "${f.family} Regular", 5 to "Version 1.000" + (if (f.joins != null) LINKED else ""), 6 to psName(f.family))
         val strings = Bytes(); val d = Bytes().u16(0).u16(recs.size).u16(6 + recs.size * 12)
         recs.forEach { (id, s) ->
             val b = s.toByteArray(Charsets.UTF_16BE)
@@ -276,7 +309,7 @@ object FontFile {
         listOf(650, 600, 0, 70, 650, 600, 0, 480, 50, 260).forEach { d.i16(it) }
         d.i16(0).bytes(ByteArray(10)).u32(0x80000007L).u32(0).u32(0).u32(0).bytes("MPLU".toByteArray())
             .u16(0x40 or 0x80).u16(codes.min()).u16(codes.max()).i16(ASC).i16(DESC).i16(0)
-            .u16(maxOf(ASC, b.yMax)).u16(maxOf(-DESC, -b.yMin)).u32(1).u32(0).i16(450).i16(675).u16(0).u16(32).u16(2)
+            .u16(maxOf(ASC, b.yMax)).u16(maxOf(-DESC, -b.yMin)).u32(1).u32(0).i16(450).i16(675).u16(0).u16(32).u16(if (f.joins != null) 3 else 2)
         return d.toArray()
     }
 

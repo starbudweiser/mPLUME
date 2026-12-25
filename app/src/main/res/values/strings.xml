@@ -135,7 +135,7 @@
 
     <string name="pad_desc">Writing area</string>
     <string name="font_here">Make the font here</string>
-    <string name="font_here_sub">The tablet can also build the font on its own, without the Mac: three samples per letter that take turns, and accents built for missing letters. Joins and kerning are left to mFONTS.</string>
+    <string name="font_here_sub">The tablet can also build the font on its own, without the Mac: three samples per letter that take turns, and accents built for missing letters. Kerning is left to mFONTS.</string>
     <string name="make_font">Create the font</string>
     <string name="share_font">Share</string>
     <string name="font_making">Building the font…</string>
@@ -178,6 +178,16 @@
     <string name="harmo_sub">Evens out letters written larger or smaller than the others, without changing their shape. Capitals, digits and tall letters are brought back into proportion.</string>
     <string name="harmo_on">Evened out</string>
     <string name="harmo_off">As written</string>
+    <string name="link_title">Joins</string>
+    <string name="link_sub">Joins letters with an unbroken stroke, extending yours. If your writing is not joined, the letters stay as they are.</string>
+    <string name="link_on">Joined</string>
+    <string name="link_off">Separate</string>
+    <string name="link_font">Join an existing font…</string>
+    <string name="link_font_sub">For a TTF or OTF font made with mPLUME or mFONTS. The original file is kept.</string>
+    <string name="link_name">%1$s joined</string>
+    <string name="link_apart">Unjoined writing: letters left as they are.</string>
+    <string name="link_already">This font is already joined.</string>
+    <string name="link_unread">This file can\'t be read as a TTF or OTF font.</string>
     <string name="sign_title">My signature</string>
     <string name="sign_sub">PNG, PDF or TTF font</string>
     <string name="sign_file">Signature</string>

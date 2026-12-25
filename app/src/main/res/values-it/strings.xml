@@ -135,7 +135,7 @@
 
     <string name="pad_desc">Area di scrittura</string>
     <string name="font_here">Creare il carattere qui</string>
-    <string name="font_here_sub">Il tablet sa anche creare il carattere da solo, senza il Mac: tre tratti per lettera che si alternano e accenti composti per le lettere mancanti. Legature e crenatura restano compito di mFONTS.</string>
+    <string name="font_here_sub">Il tablet sa anche creare il carattere da solo, senza il Mac: tre tratti per lettera che si alternano e accenti composti per le lettere mancanti. La crenatura resta compito di mFONTS.</string>
     <string name="make_font">Creare il carattere</string>
     <string name="share_font">Condividere</string>
     <string name="font_making">Creazione del carattere…</string>
@@ -178,6 +178,16 @@
     <string name="harmo_sub">Porta alla stessa altezza le lettere scritte più grandi o più piccole delle altre, senza cambiarne la forma. Maiuscole, cifre e lettere alte ritrovano proporzioni regolari.</string>
     <string name="harmo_on">Uniformata</string>
     <string name="harmo_off">Come scritta</string>
+    <string name="link_title">Legature</string>
+    <string name="link_sub">Unisce le lettere con un tratto continuo che prolunga i suoi. Se la scrittura è staccata, le lettere non cambiano.</string>
+    <string name="link_on">Legate</string>
+    <string name="link_off">Separate</string>
+    <string name="link_font">Lega un font esistente…</string>
+    <string name="link_font_sub">Per un font TTF o OTF creato con mPLUME o mFONTS. Il file originale resta invariato.</string>
+    <string name="link_name">%1$s legato</string>
+    <string name="link_apart">Scrittura staccata: lettere lasciate come sono.</string>
+    <string name="link_already">Questo font è già legato.</string>
+    <string name="link_unread">Questo file non è un font TTF o OTF leggibile.</string>
     <string name="sign_title">La mia firma</string>
     <string name="sign_sub">PNG, PDF o font TTF</string>
     <string name="sign_file">Firma</string>

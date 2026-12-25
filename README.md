@@ -2,7 +2,7 @@
 
 ## About
 
-mPLUME is an Android app that turns your handwriting into a font. You write each character three times with the stylus, then copy eight sentences so the joins between letters can be learned. The app works on the tablet alone: it can build a TTF, OTF or WOFF font right away, with the three samples taking turns in the text. It can also export your strokes as a `.mplume` file for mFONTS on the Mac, which builds a fuller font with joins and kerning.
+mPLUME is an Android app that turns your handwriting into a font. You write each character three times with the stylus, then copy eight sentences so the joins between letters can be learned. The app works on the tablet alone: it can build a TTF, OTF or WOFF font right away, with the three samples taking turns in the text and the letters joined the way you write them. It can also export your strokes as a `.mplume` file for mFONTS on the Mac, which builds a fuller font with kerning.
 
 Made first for the Huion Note E (e-paper, Android 15): no animation, strong contrast, buttons instead of sliders. Only the stylus writes; fingers and palm are ignored. Part of the DESKTOP MAC TOOLKIT family, alongside mFONTS.
 
@@ -11,6 +11,7 @@ Made first for the Huion Note E (e-paper, Android 15): no animation, strong cont
 - Saisie guidée : votre stylo (ligne, cercle, prénom), minuscules, majuscules, chiffres, accents, ponctuation et symboles, puis 8 phrases de liaison. On reprend où on s'était arrêté, dans n'importe quel ordre.
 - Deux écrans de saisie : « Cahier » (un caractère, trois tracés côte à côte, la phrase témoin qui se dessine) et « Planche » (toute la planche visible, une grande case).
 - Police fabriquée sur la tablette : TTF, OTF (CFF) ou WOFF, trois tracés par lettre qui alternent (fonction `calt`), majuscules accentuées composées avec les accents écrits seuls.
+- Liaisons : les lettres s'enchaînent d'un trait continu, tiré de vos propres traits d'attaque et de sortie (moteur décrit dans `dev/docs/liaisons.md`). Une police déjà faite avec mPLUME ou mFONTS peut aussi être liée ; l'original est conservé.
 - Fichier `.mplume` pour mFONTS : tracés vectoriels avec pression, temps et inclinaison (format décrit dans `dev/docs/format-mplume.md`).
 - Rien ne passe par Internet : l'appli ne demande pas l'accès au réseau.
 

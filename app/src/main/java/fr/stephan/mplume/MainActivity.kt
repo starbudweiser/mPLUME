@@ -135,23 +135,45 @@ class App(val act: MainActivity, val store: Store) {
     }
 
     /** Fabrique la police sur la tablette ; l'aperçu charge le fichier produit (TTF ou OTF) pour vérifier qu'il s'ouvre. */
-    fun makeFont(name: String, format: FontFile.Format, share: Boolean, harmonize: Boolean, done: (Boolean, String, android.graphics.Typeface?) -> Unit) {
+    fun makeFont(name: String, format: FontFile.Format, share: Boolean, harmonize: Boolean, link: Boolean, done: (Boolean, String, android.graphics.Typeface?) -> Unit) {
         store.saveName(name)
+        deliver(format, share, done) {
+            val font = FontBuilder.build(store, name, harmonize, link)
+            if (font.glyphs.size <= 3) error(act.getString(R.string.font_empty))
+            Triple(font, name, if (link && font.joins == null) act.getString(R.string.link_apart) else null)
+        }
+    }
+
+    /** Lie une police déjà faite par mPLUME ou mFONTS : nouveau fichier et nouveau nom, l'original n'est pas touché. */
+    fun linkFont(uri: android.net.Uri, format: FontFile.Format, done: (Boolean, String, android.graphics.Typeface?) -> Unit) = deliver(format, false, done) {
+        val bytes = act.contentResolver.openInputStream(uri)?.use { it.readNBytesMax(24 shl 20) } ?: error(act.getString(R.string.link_unread))
+        val font = try { FontReader(bytes).read() } catch (e: FontReader.Bad) { error(act.getString(if (e.linked) R.string.link_already else R.string.link_unread)) }
+        val joined = Liaison.link(font) ?: error(act.getString(R.string.link_apart))
+        val name = act.getString(R.string.link_name, font.family)
+        Triple(FontBuilder.Font(name, joined.glyphs, joined.alternates, joined.joins), name, null)
+    }
+
+    private fun java.io.InputStream.readNBytesMax(max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(1 shl 16)
+        while (true) { val n = read(buf); if (n < 0) return out.toByteArray(); out.write(buf, 0, n); if (out.size() > max) error(act.getString(R.string.link_unread)) }
+    }
+
+    /** Écrit la police rendue par [make] (police, nom, remarque) dans Documents/mPLUME, ou la partage. */
+    private fun deliver(format: FontFile.Format, share: Boolean, done: (Boolean, String, android.graphics.Typeface?) -> Unit, make: () -> Triple<FontBuilder.Font, String, String?>) {
         val main = Handler(Looper.getMainLooper())
         Thread {
             val r = runCatching {
-                val font = FontBuilder.build(store, name, harmonize)
-                if (font.glyphs.size <= 3) error(act.getString(R.string.font_empty))
+                val (font, name, note) = make()
                 val bytes = FontFile.write(font, format)
                 val check = if (format == FontFile.Format.WOFF) FontFile.ttf(font) else bytes
                 val tmp = java.io.File(act.cacheDir, "apercu." + (if (format == FontFile.Format.OTF) "otf" else "ttf")).apply { writeBytes(check) }
                 val tf = android.graphics.Typeface.Builder(tmp).build() ?: error(act.getString(R.string.font_invalid))
                 val file = Mplume.fileName(name, format.ext)
                 if (share) main.post { runCatching { Mplume.shareBytes(act, file, bytes, format.mime) } } else Mplume.saveBytes(act, file, bytes, format.mime)
-                Triple(file, font.glyphs.count { it.unicode != null }, tf)
+                Pair(act.getString(R.string.font_made, file, font.glyphs.count { it.unicode != null }) + (note?.let { " $it" } ?: ""), tf)
             }
             main.post {
-                r.fold({ done(true, act.getString(R.string.font_made, it.first, it.second), it.third) },
+                r.fold({ done(true, it.first, it.second) },
                     { done(false, act.getString(R.string.font_failed, it.message ?: it.javaClass.simpleName), null) })
             }
         }.start()
@@ -312,6 +334,18 @@ class MainActivity : ComponentActivity() {
     private val blePermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
         app?.onBlePermission(r.values.all { it })
     }
+
+    private var onFont: ((android.net.Uri) -> Unit)? = null
+    private val fontPicker = registerForActivityResult(object : androidx.activity.result.contract.ActivityResultContracts.OpenDocument() {
+        // Le sélecteur s'ouvre sur Documents/mPLUME, où l'appli range ses polices.
+        override fun createIntent(context: android.content.Context, input: Array<String>) = super.createIntent(context, input).putExtra(
+            android.provider.DocumentsContract.EXTRA_INITIAL_URI, android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/mPLUME"))
+    }) { u ->
+        val f = onFont; onFont = null; if (u != null) f?.invoke(u)
+    }
+
+    /** Choix d'un fichier de police (les types MIME des polices varient d'un appareil à l'autre : le contenu est vérifié à la lecture). */
+    fun pickFont(then: (android.net.Uri) -> Unit) { onFont = then; runCatching { fontPicker.launch(arrayOf("*/*")) } }
 
     fun askBle() {
         if (Build.VERSION.SDK_INT >= 31) blePermission.launch(arrayOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT))

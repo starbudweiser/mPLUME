@@ -319,14 +319,14 @@ private fun FontCard(app: App, name: String, any: Boolean) {
     val formats = FontFile.Format.entries
     var format by remember { mutableIntStateOf(app.store.prefs.getInt("format", 0)) }
     var harmo by remember { mutableStateOf(app.store.prefs.getBoolean("harmo", true)) }
+    var link by remember { mutableStateOf(app.store.prefs.getBoolean("liaisons", true)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var typeface by remember { mutableStateOf<android.graphics.Typeface?>(null) }
     val making = stringResource(R.string.font_making)
-    fun run(share: Boolean) {
-        busy = true; status = true to making
-        app.makeFont(name, formats[format], share, harmo) { ok, msg, tf -> busy = false; status = ok to msg; if (tf != null) typeface = tf }
-    }
+    fun start() { busy = true; status = true to making }
+    val finish = { ok: Boolean, msg: String, tf: android.graphics.Typeface? -> busy = false; status = ok to msg; if (tf != null) typeface = tf }
+    fun run(share: Boolean) { start(); app.makeFont(name, formats[format], share, harmo, link, finish) }
     Card {
         Txt(stringResource(R.string.font_here), 20.sp, weight = FontWeight.Bold)
         Txt(stringResource(R.string.font_here_sub), 15.sp, p.mu, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
@@ -336,10 +336,19 @@ private fun FontCard(app: App, name: String, any: Boolean) {
         Seg(listOf(stringResource(R.string.harmo_on), stringResource(R.string.harmo_off)), if (harmo) 0 else 1) {
             harmo = it == 0; app.store.prefs.edit().putBoolean("harmo", harmo).apply()
         }
+        Txt(stringResource(R.string.link_title), 16.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+        Txt(stringResource(R.string.link_sub), 14.sp, p.mu, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+        Seg(listOf(stringResource(R.string.link_on), stringResource(R.string.link_off)), if (link) 0 else 1) {
+            link = it == 0; app.store.prefs.edit().putBoolean("liaisons", link).apply()
+        }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Btn(stringResource(R.string.make_font), Kind.PRI, Modifier.weight(1f), enabled = any && !busy) { run(false) }
             Btn(stringResource(R.string.share_font), Kind.SEC, enabled = any && !busy) { run(true) }
         }
+        Btn(stringResource(R.string.link_font), Kind.SEC, Modifier.padding(top = 10.dp).fillMaxWidth(), enabled = !busy) {
+            app.act.pickFont { uri -> start(); app.linkFont(uri, formats[format], finish) }
+        }
+        Txt(stringResource(R.string.link_font_sub), 14.sp, p.mu, modifier = Modifier.padding(top = 6.dp))
         status?.let { (ok, msg) -> Txt(msg, 15.sp, if (ok) (if (busy) p.mu else p.ok) else p.warn, FontWeight.SemiBold, Modifier.padding(top = 10.dp)) }
         typeface?.let { tf ->
             Txt(stringResource(R.string.font_preview), 15.sp, p.mu, modifier = Modifier.padding(top = 10.dp))
