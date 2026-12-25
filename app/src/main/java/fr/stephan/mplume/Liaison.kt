@@ -293,6 +293,7 @@ object Liaison {
                 val i0 = hit ?: n; val i = t.nearest(t.d[i0] + if (i0 > 0) 0.14 * x else 0.10 * x); val p = t.m[i]; val d = neg(t.dir(i))
                 var jx = if (i0 > 0) t.m[i0].x else p.x + max(0.05 * x, (low - p.y) / tan(rad(((angleOf(d) + s.angle) / 2).coerceIn(16.0, 60.0))))
                 jx = maxOf(jx, rest + 0.18 * x, p.x + 0.12 * x)
+                if (p.y < 0 && jx - p.x > x) { g.exit = null; return exitJoin(g, s, false) }     // bas d'un jambage, trop loin du raccord : trait neuf depuis la lettre
                 return Join(jx, Cut(t.li, t.a[i], t.b[i], ribbon(p, d, t.w[i], V(jx, low), to, w)))
             }
             var k = 0; val d0 = t.dir(2)                                              // racine : le début du bras, avant qu'il ne tourne dans la lettre

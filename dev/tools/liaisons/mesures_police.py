@@ -41,12 +41,26 @@ def pieces(gl):
     for i, s in enumerate(ndimage.find_objects(lab)):
         if s and (s[0].start * Q - 900) < 0.93 * X and (lab[s] == i + 1).sum() * Q * Q > 900: k += 1
     return k
+from scipy.spatial import cKDTree
+fa = TTFont(sys.argv[1]); gsa = fa.getGlyphSet(); ca = fa.getBestCmap(); cb = f.getBestCmap()
+def dense(cs):
+    out = []
+    for c in cs:
+        for (x, y), (u, v) in zip(c, c[1:] + c[:1]):
+            n = max(1, int(max(abs(u - x), abs(v - y)) / 2)); out += [(x + (u - x) * i / n, y + (v - y) * i / n) for i in range(n)]
+    return np.array(out) if out else None
+def same(na, gb):
+    """Même dessin et même chasse, aux arrondis d'unité près (2 millièmes de cadratin)."""
+    global gs, order, cache
+    keep = gs, order, cache; gs, order, cache = gsa, [na], {}; P = dense(contours(0)); gs, order, cache = keep; R = dense(contours(gb))
+    if abs(fa['hmtx'][na][0] - f['hmtx'][order[gb]][0]) > 2 or (P is None) != (R is None): return False
+    return P is None or max(cKDTree(P).query(R)[0].max(), cKDTree(R).query(P)[0].max()) <= 2
 low = [c for c in A.g if LOW(c)]; base1 = {c: pieces(shape_all([c])[0]) for c in low}
 pairs = [a + b for a in low for b in low]; bad = [p for p, gl in zip(pairs, shape_all(pairs)) if pieces(gl) > 1 + base1[p[0]] - 1 + base1[p[1]] - 1]
 print('couples', len(pairs), 'séparés', len(bad), ' '.join(bad[:40]))
 T = open('/usr/share/dict/words').read().split(); W = [w.lower() for w in T[::1200] if len(w) > 3][:200] + 'bonjour whisky fjord quotidien zoologie bobine voyou extraordinaire réveillé garçon où hôpital naïveté cœur mammifère jubilation'.split()
 bad = [w for w, gl in zip(W, shape_all(W)) if pieces(gl) > 1 + sum(base1.get(c, 1) - 1 for c in w)]; print('mots', len(W), 'coupés', len(bad), bad[:20])
-seul = shape_all(low); d = [c for c, gl in zip(low, seul) if len(gl) != 1 or sorted(map(tuple, (tuple(map(tuple, q)) for q in orient([[(float(x), float(y)) for x, y in q] for q in contours(gl[0][0])])))) != sorted(tuple(map(tuple, q)) for q in A.g[c][0]) or gl[0][2] != A.g[c][1]]
+seul = shape_all(low); d = [c for c, gl in zip(low, seul) if len(gl) != 1 or not same(ca[ord(c)], gl[0][0])]
 print('lettre seule différente', d)
-oth = [c for c in A.g if not LOW(c)]; print('autres caractères différents', [c for c in oth if c in B.g and (A.g[c][0] != B.g[c][0] or A.g[c][1] != B.g[c][1])], 'absents', [c for c in A.g if c not in B.g])
+oth = [c for c in A.g if not LOW(c)]; print('autres caractères différents', [c for c in oth if c in B.g and not same(ca[ord(c)], order.index(cb[ord(c)]))], 'absents', [c for c in A.g if c not in B.g])
 def norm_(gl): return [(g[0], g[2]) for g in gl]

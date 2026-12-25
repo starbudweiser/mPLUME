@@ -24,7 +24,7 @@ Mesurés par `dev/tools/liaisons/mesures.py` sur une police liée, pour tous les
 
 1. **Bouts de trait** : là où le contour fait demi-tour sur une largeur de plume. L'axe et l'épaisseur du trait sont suivis de chaque bout jusqu'à la lettre.
 2. **Mesures communes** à la police : épaisseur, hauteur et pente du raccord bas (sorties de a, c, e, n…), hauteur du raccord haut (bras de o, v, w, b).
-3. **Raccords** : chaque minuscule reçoit une sortie, basse ou haute, et deux attaques, l'une pour suivre une sortie basse, l'autre une haute. Le trait réel est coupé au raccord ou prolongé jusqu'à lui ; s'il manque (s, q, panse de a), il est créé.
+3. **Raccords** : chaque minuscule reçoit une sortie, basse ou haute, et deux attaques, l'une pour suivre une sortie basse, l'autre une haute. Le trait réel est coupé au raccord ou prolongé jusqu'à lui ; s'il manque (s, q, panse de a), il est créé. Une sortie qui part du bas d'un jambage, à plus d'une hauteur d'x du raccord, est laissée en place et le trait neuf part de la lettre.
 4. **Formes** : pour chaque tracé, reliée des deux côtés, début de mot, fin de mot, lettre seule, plus les variantes après une sortie haute. La fonction `calt` choisit. Le caractère porte la forme reliée des deux côtés : dans une appli qui ignore `calt`, les lettres se touchent encore.
 5. **Capitales** : liées à la minuscule suivante seulement si elles finissent par un vrai trait de sortie, bas et tourné vers la droite.
 6. **Écriture détachée** : si moins de 60 % des minuscules ont un trait de sortie, ou moins de 40 % un trait d'attaque, la police reste telle quelle.
@@ -45,6 +45,10 @@ Deux écritures réelles (A et B), trois tracés par lettre, contours du moteur 
 | 8, 9 | identiques | identiques |
 
 Critère 10 : une police scripte (54 % de sorties, 19 % d'attaques) est reconnue comme détachée et laissée telle quelle. Critère 11 : mêmes résultats à partir du TTF et de l'OTF.
+
+mFONTS fait le même calcul en Swift (`Sources/Liaison.swift`, et `LiaisonFont.swift` pour une police déjà faite). Avec deux tracés par lettre, aucun couple n'est coupé sur 3 721 pour l'écriture A ; pour B, 4 sont signalés, tous avec le ä écrit en plusieurs morceaux. À partir des polices de mPLUME, les couples signalés sont exactement les mêmes qu'avec le moteur Kotlin.
+
+Une police de mPLUME faite avant le 25/12/2026 peut contenir des lettres abîmées (un u rempli de noir, le bras d'un w décroché) : la liaison ne les répare pas, il faut refaire la police à partir des tracés.
 
 ## Outils (`dev/tools/liaisons`)
 

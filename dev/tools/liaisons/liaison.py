@@ -252,6 +252,7 @@ def exit_join(g, S):
             else:
                 a = clamp((math.degrees(math.atan2(d[1], d[0])) + S.aj) / 2, 16, 60); x = p[0] + max(0.05 * X, (S.hj - p[1]) / math.tan(math.radians(a)))
             x = max(x, rest + 0.18 * X, p[0] + 0.12 * X)
+            if p[1] < 0 and x - p[0] > X: g.exit = None; return exit_join(g, S)      # bas d'un jambage, trop loin du raccord : trait neuf depuis la lettre
             return 'L', Join(x, S.hj, D, cut=(t, i, ribbon(p, d, t.w[i], (x, S.hj), D, w)), kind='naturelle')
         D = deg(S.ah); d0 = t.dir(2); k = []                                 # racine : le début du bras, avant qu'il ne tourne dans la lettre
         for i in range(len(t.m)):
