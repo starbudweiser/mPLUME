@@ -13,7 +13,8 @@ Made first for the Huion Note E (e-paper, Android 15): no animation, strong cont
 - Police fabriquée sur la tablette : TTF, OTF (CFF) ou WOFF, trois tracés par lettre qui alternent (fonction `calt`), majuscules accentuées composées avec les accents écrits seuls.
 - Liaisons : les lettres s'enchaînent d'un trait continu, tiré de vos propres traits d'attaque et de sortie (moteur décrit dans `dev/docs/liaisons.md`). Une police déjà faite avec mPLUME ou mFONTS peut aussi être liée ; l'original est conservé.
 - Fichier `.mplume` pour mFONTS : tracés vectoriels avec pression, temps et inclinaison (format décrit dans `dev/docs/format-mplume.md`).
-- Rien ne passe par Internet : l'appli ne demande pas l'accès au réseau.
+- Envoi au Mac : jumelage avec mFONTS par un code à 4 chiffres, puis envoi chiffré par le Wi-Fi local, ou par Bluetooth si le Mac n'est pas sur le réseau (voir `dev/docs/liaison-mac.md`).
+- Rien ne passe par Internet : les autorisations réseau et Bluetooth servent seulement à trouver mFONTS et à lui envoyer l'écriture.
 
 ## Compiler
 

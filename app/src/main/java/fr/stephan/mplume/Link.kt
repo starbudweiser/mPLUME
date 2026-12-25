@@ -115,7 +115,7 @@ private class BlePipe(ctx: Context, device: BluetoothDevice) : Pipe {
 
     init {
         gatt = device.connectGatt(ctx, false, callback, BluetoothDevice.TRANSPORT_LE)
-        if (!ready.await(15, TimeUnit.SECONDS) || failed != null) { gatt.close(); error("Bluetooth : ${failed ?: "délai dépassé"}") }
+        if (!ready.await(15, TimeUnit.SECONDS) || failed != null) { gatt.close(); throw java.io.IOException("Bluetooth : ${failed ?: "délai dépassé"}") }
     }
 
     var onProgress: (Long) -> Unit = {}
@@ -136,14 +136,14 @@ private class BlePipe(ctx: Context, device: BluetoothDevice) : Pipe {
                 if (ok) break
                 Thread.sleep(20)
             }
-            if (!ok || wrote.poll(5, TimeUnit.SECONDS) == null) error("Bluetooth : écriture refusée")
+            if (!ok || wrote.poll(5, TimeUnit.SECONDS) == null) throw java.io.IOException("Bluetooth : écriture refusée")
             at += part.size; onProgress(at.toLong())
         }
     }
 
     override fun receive(timeoutMs: Long): ByteArray {
-        val f = frames.poll(timeoutMs, TimeUnit.MILLISECONDS) ?: error("Bluetooth : pas de réponse")
-        if (f.isEmpty()) error("Bluetooth : ${failed ?: "déconnecté"}")
+        val f = frames.poll(timeoutMs, TimeUnit.MILLISECONDS) ?: throw java.io.IOException("Bluetooth : pas de réponse")
+        if (f.isEmpty()) throw java.io.IOException("Bluetooth : ${failed ?: "déconnecté"}")
         return f
     }
 
